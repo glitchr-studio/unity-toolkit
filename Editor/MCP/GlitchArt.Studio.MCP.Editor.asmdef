@@ -1,0 +1,31 @@
+{
+    "name": "GlitchArt.Studio.MCP.Editor",
+    "rootNamespace": "",
+    "references": [
+        "MCPForUnity.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "GLITCHART_STUDIO_MCP"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.coplaydev.unity-mcp",
+            "expression": "",
+            "define": "GLITCHART_STUDIO_MCP"
+        },
+        {
+            "name": "io.glitchr.studio",
+            "expression": "",
+            "define": "USE_ROSLYN"
+        }
+    ],
+    "noEngineReferences": false
+}

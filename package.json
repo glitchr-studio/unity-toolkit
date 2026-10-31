@@ -1,0 +1,28 @@
+{
+  "name": "io.glitchr.studio",
+  "displayName": "Glitch Art Studio",
+  "version": "0.1.0",
+  "unity": "6000.0",
+  "description": "Editor tools Glitch Art's Unity projects share: an on-demand orbit camera with a click-to-attach target selector, TextMesh Pro text edited in the Scene view, a per-project macOS Dock icon, Formation Facile's hierarchy and Inspector tips, a Scene-toolbar scroll, a studio layout, ProBuilder in 3D projects, a package publisher (raw, compiled, obfuscated; tarball or .unitypackage) and extensions for MCP for Unity.",
+  "documentationUrl": "https://github.com/glitchr-studio/unity-studio#readme",
+  "changelogUrl": "https://github.com/glitchr-studio/unity-studio/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/glitchr-studio/unity-studio/blob/main/LICENSE.md",
+  "keywords": [
+    "editor",
+    "tools",
+    "camera",
+    "publishing",
+    "obfuscation",
+    "mcp",
+    "glitchr"
+  ],
+  "author": {
+    "name": "Marco Meyer",
+    "email": "marco.meyer@glitchr.io",
+    "url": "https://glitchr.io"
+  },
+  "dependencies": {
+    "com.unity.ugui": "2.0.0"
+  },
+  "license": "MIT"
+}
