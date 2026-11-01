@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+The Asset Store Publishing Tools are the Asset Store's own copy when this machine has downloaded it (Package Manager >
+My Assets; 12.0.5 compiles on Unity 6000.0 to 6000.5), imported into `Packages/`; otherwise 12.0.0 from GitHub as
+before, which does not compile on 6000.5, where the Console says to download them instead.
+
 ## 0.2.0
 
 Asset Store publishing: Unity's Asset Store Publishing Tools (`com.unity.asset-store-tools` 12.0.0, from GitHub) are
