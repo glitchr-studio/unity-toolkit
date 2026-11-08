@@ -22,7 +22,7 @@
             "define": "GLITCHART_STUDIO_MCP"
         },
         {
-            "name": "io.glitchr.studio",
+            "name": "io.glitchr.toolkit",
             "expression": "",
             "define": "USE_ROSLYN"
         }

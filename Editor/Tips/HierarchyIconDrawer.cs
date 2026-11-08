@@ -11,7 +11,7 @@ public static class HierarchyIconDrawer {
     // Loaded when first drawn: on a project's first open this class loads before the package's icon is imported.
     private static Texture2D requiredIcon;
     internal static Texture2D RequiredIcon => requiredIcon != null ? requiredIcon
-        : requiredIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/io.glitchr.studio/Editor/Tips/RequiredFieldIcon.png");
+        : requiredIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/io.glitchr.toolkit/Editor/Tips/RequiredFieldIcon.png");
     private static readonly Dictionary<Type, FieldInfo[]> CachedFieldInfo = new();
 
     static HierarchyIconDrawer()

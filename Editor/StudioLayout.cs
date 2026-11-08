@@ -22,7 +22,7 @@ using UnityEngine;
 static class StudioLayout
 {
     const string LayoutPath = "ProjectSettings/GlitchArtStudioLayout.wlt";
-    const string PackageLayoutPath = "Packages/io.glitchr.studio/Editor/Layouts/GlitchArtStudio.wlt";
+    const string PackageLayoutPath = "Packages/io.glitchr.toolkit/Editor/Layouts/GlitchArtStudio.wlt";
     const string AppliedKey = "GlitchArtStudio.LayoutApplied";
 
     [InitializeOnLoadMethod]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+Renamed `io.glitchr.toolkit` (Glitch Art Toolkit), repository `glitchr-studio/unity-toolkit`. `io.glitchr.studio` is
+now the team's base package, which depends on this one. Link the package as `Packages/io.glitchr.toolkit`. The
+assemblies, the `GlitchArt.Studio` namespace and the Tools ▸ Glitch Art Studio menus keep their names, so saved
+layouts and preferences carry over.
+
 ## 0.2.1
 
 The Asset Store Publishing Tools are the Asset Store's own copy when this machine has downloaded it (Package Manager >

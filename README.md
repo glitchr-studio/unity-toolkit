@@ -1,4 +1,4 @@
-# Glitch Art Studio (`io.glitchr.studio`)
+# Glitch Art Toolkit (`io.glitchr.toolkit`)
 
 The editor basis Glitch Art's Unity projects share: small tools that make the editor nicer to work in, a camera to
 look at a scene with, a package publisher, and extensions for [MCP for Unity](https://github.com/CoplayDev/unity-mcp).
@@ -10,11 +10,11 @@ Unity 6000.0 or newer.
 Package Manager ▸ **+** ▸ **Install package from git URL…**:
 
 ```
-https://github.com/glitchr-studio/unity-studio.git#v0.2.1
+https://github.com/glitchr-studio/unity-toolkit.git#v0.3.0
 ```
 
 To work on the package itself, clone it and link the clone into each project instead
-(`ln -s <clone> <project>/Packages/io.glitchr.studio`): a change is in every linked project at its next refresh.
+(`ln -s <clone> <project>/Packages/io.glitchr.toolkit`): a change is in every linked project at its next refresh.
 
 ## What it adds
 
