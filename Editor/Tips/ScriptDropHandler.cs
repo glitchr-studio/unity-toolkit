@@ -6,7 +6,7 @@ public class DropHandler
 {
     static DropHandler()
     {
-#if UNITY_6000_5_OR_NEWER   // instance IDs became entity IDs; the old handler is an error from 6000.5
+#if UNITY_6000_3_OR_NEWER   // instance IDs became entity IDs: the int handler is obsolete in 6000.3, an error from 6000.5
         DragAndDrop.AddDropHandlerV2((EntityId dropTarget, HierarchyDropFlags dropMode, Transform parent, bool perform) => OnDropHandler(perform));
 #else
         DragAndDrop.AddDropHandler((int dropTarget, HierarchyDropFlags dropMode, Transform parent, bool perform) => OnDropHandler(perform));

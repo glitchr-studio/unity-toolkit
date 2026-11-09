@@ -721,7 +721,7 @@ public static class PackagePublisher
         string tgz = Path.Combine(outDir, fileName + ".tgz");
         try
         {
-#if UNITY_6000_5_OR_NEWER   // the two-argument form is deprecated there; the third (owner organisation) stays empty
+#if UNITY_6000_3_OR_NEWER   // the two-argument form is obsolete from 6000.3; the third (owner organisation) stays empty
             var request = Client.Pack(stage, outDir, null);
 #else
             var request = Client.Pack(stage, outDir);

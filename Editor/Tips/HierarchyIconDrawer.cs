@@ -18,6 +18,8 @@ public static class HierarchyIconDrawer {
     {
 #if UNITY_6000_5_OR_NEWER   // instance IDs became entity IDs; the old callback is an error from 6000.5
         EditorApplication.hierarchyWindowItemByEntityIdOnGUI += (id, rect) => Draw(EditorUtility.EntityIdToObject(id), rect);
+#elif UNITY_6000_3_OR_NEWER // the callback still gives an int, InstanceIDToObject is obsolete
+        EditorApplication.hierarchyWindowItemOnGUI += (id, rect) => Draw(EditorUtility.EntityIdToObject(id), rect);
 #else
         EditorApplication.hierarchyWindowItemOnGUI += (id, rect) => Draw(EditorUtility.InstanceIDToObject(id), rect);
 #endif

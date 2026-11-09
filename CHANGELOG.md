@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+`GlitchArt.Studio.HierarchyIcons`: icons in the Hierarchy in place of Unity's grey cube, from rules packages register
+(`HierarchyIcons.Register(go => icon or null)`), drawn over the row's own colour (selected or not, focused or not, dark
+or light skin). Tile Weaver registers its WFC world's icons there when the toolkit is installed. The Hierarchy's
+drawers use Unity 6000.3's EntityId lookups (`InstanceIDToObject(int)` and `Selection.Contains(int)` are obsolete
+there) and 6000.5's entity-ID callback; the script drop handler and the publisher's `Client.Pack` take their
+6000.5 forms from 6000.3, where the old ones are already obsolete.
+
 ## 0.3.0
 
 Renamed `io.glitchr.toolkit` (Glitch Art Toolkit), repository `glitchr-studio/unity-toolkit`. `io.glitchr.studio` is
