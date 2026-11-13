@@ -1,9 +1,9 @@
 {
   "name": "io.glitchr.toolkit",
   "displayName": "Glitch Art Toolkit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "unity": "6000.0",
-  "description": "Editor tools Glitch Art's Unity projects share: an on-demand orbit camera with a click-to-attach target selector, TextMesh Pro text edited in the Scene view, a per-project macOS Dock icon, Formation Facile's hierarchy and Inspector tips, a Scene-toolbar scroll, a studio layout, ProBuilder in 3D projects, a package publisher (raw, compiled, obfuscated; tarball or .unitypackage), an Asset Store draft uploader with the Asset Store Publishing Tools added to the project, and extensions for MCP for Unity.",
+  "description": "Editor tools Glitch Art's Unity projects share: a Scene-view camera (slide or orbit, zoom toward the pointer, selection from the top object down), a Welcome page, an on-demand orbit camera with a click-to-attach target selector, TextMesh Pro text edited in the Scene view, a per-project macOS Dock icon, Formation Facile's hierarchy and Inspector tips, a Scene-toolbar scroll, a studio layout, ProBuilder in 3D projects, a package publisher (raw, compiled, obfuscated; tarball or .unitypackage), an Asset Store draft uploader with the Asset Store Publishing Tools added to the project, and extensions for MCP for Unity.",
   "documentationUrl": "https://github.com/glitchr-studio/unity-toolkit#readme",
   "changelogUrl": "https://github.com/glitchr-studio/unity-toolkit/blob/main/CHANGELOG.md",
   "licensesUrl": "https://github.com/glitchr-studio/unity-toolkit/blob/main/LICENSE.md",
