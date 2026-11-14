@@ -20,10 +20,39 @@ namespace GlitchArt.Studio
     {
         public static readonly string[] Packages = { "io.glitchr.mcp", "com.coplaydev.unity-mcp" };
         /// <summary>
-        /// The fork's repository, which is the package itself: it lives in Glitch Art Studio's Packages, and is linked
-        /// into each other project as Packages/io.glitchr.mcp (git-ignored).
+        /// A copy of the package on this machine, when a project beside this one hosts it (a real folder
+        /// Packages/io.glitchr.mcp with its package.json, in a sibling of this project's folder): several projects then
+        /// share one copy by a link. Null when there is none: the package then comes from GitHub.
         /// </summary>
-        public static readonly string LocalClone = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games/Glitch Art Publisher/Glitch Art Studio/Packages/io.glitchr.mcp");
+        public static string LocalClone
+        {
+            get
+            {
+                if (cloneSought) return localClone;
+                cloneSought = true;
+                try
+                {
+                    string project = Path.GetDirectoryName(UnityEngine.Application.dataPath);
+                    string beside = Path.GetDirectoryName(project);
+                    if (beside == null) return null;
+                    foreach (string sibling in Directory.GetDirectories(beside))
+                    {
+                        if (sibling == project) continue;
+                        string candidate = Path.Combine(sibling, "Packages", "io.glitchr.mcp");
+                        if (!File.Exists(Path.Combine(candidate, "package.json"))) continue;
+                        // The host's own folder, not another project's link to it.
+                        if ((File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0) continue;
+                        localClone = candidate;
+                        break;
+                    }
+                }
+                catch (Exception) { }
+                return localClone;
+            }
+        }
+        static string localClone;
+        static bool cloneSought;
+
         public const string GitUrl = "https://github.com/meiyasan/unity-mcp.git#glitchr";
 
         static Type locator, endpoints;
@@ -104,16 +133,16 @@ namespace GlitchArt.Studio
             if (!EditorApplication.ExecuteMenuItem("Window/MCP for Unity/Toggle MCP Window")) Debug.LogWarning("Glitch Art Toolkit: Glitch Art MCP's window was not found.");
         }
 
-        /// <summary>What Get does: link the local clone when there is one, else add the package from GitHub.</summary>
-        public static string GetLabel => Directory.Exists(LocalClone) ? "Link the local clone" : "Add from GitHub";
+        /// <summary>What Get does: link the local copy when there is one, else add the package from GitHub.</summary>
+        public static string GetLabel => LocalClone != null ? "Link the local copy" : "Add from GitHub";
 
         /// <summary>
-        /// Gets Glitch Art MCP into this project: Packages/io.glitchr.mcp linked to the local clone (and git-ignored, as in
-        /// every Glitch Art project), else the package added from GitHub.
+        /// Gets Glitch Art MCP into this project: Packages/io.glitchr.mcp linked to a copy a project beside this one
+        /// hosts (and git-ignored), else the package added from GitHub.
         /// </summary>
         public static void Get()
         {
-            if (Directory.Exists(LocalClone))
+            if (LocalClone != null)
             {
                 string link = Path.GetFullPath("Packages/io.glitchr.mcp");
                 if (!Directory.Exists(link) && !File.Exists(link))
@@ -125,7 +154,7 @@ namespace GlitchArt.Studio
                 try
                 {
                     var gi = Path.GetFullPath(".gitignore");
-                    if (File.Exists(gi) && !File.ReadAllText(gi).Contains(ignore)) File.AppendAllText(gi, $"\n# Glitch Art MCP, linked from the local clone\n{ignore}\n");
+                    if (File.Exists(gi) && !File.ReadAllText(gi).Contains(ignore)) File.AppendAllText(gi, $"\n# Glitch Art MCP, linked from the project that hosts it\n{ignore}\n");
                 }
                 catch (Exception) { }
                 UnityEditor.PackageManager.Client.Resolve();
