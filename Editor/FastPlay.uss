@@ -1,0 +1,28 @@
+/* Fast Play's toolbar button drawn as Unity draws Play, Pause and Step: Unity's own rules (MainToolbarCommon,
+   keyed to #PlayMode there) applied to Fast Play's overlay, with the same theme variables, so both skins follow. */
+#FastPlay .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element {
+    border-width: 0;
+    border-radius: 4px;
+    margin: 0 1px;
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle {
+    background-color: var(--unity-theme-background-color-201);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:hover:enabled {
+    background-color: var(--unity-theme-background-color-202);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked {
+    background-color: var(--unity-colors-button-background-pressed);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active {
+    background-color: var(--unity-colors-button-background-pressed);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:hover:enabled {
+    background-color: var(--unity-theme-background-color-203);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active:hover:enabled {
+    background-color: var(--unity-colors-button-background-pressed);
+}
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:active {
+    background-color: var(--unity-theme-background-color-203);
+}

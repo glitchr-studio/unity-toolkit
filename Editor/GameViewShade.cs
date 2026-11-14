@@ -7,8 +7,8 @@ namespace GlitchArt.Studio
 {
     /// <summary>
     /// The Game view says when the game is stopped: outside Play it is shaded, with "Not playing" and a Play button
-    /// over it (the view under it is still the camera's, still seen); where the scene shows an interface of its own
-    /// outside Play (a HUD's preview), no shade, only a small line at the top. In Play nothing is over it, paused or not: a
+    /// and a Fast Play button over it (the view under it is still the camera's, still seen, and so is an interface the scene shows outside
+    /// Play, a HUD's preview: the shade is the same in every scene). In Play nothing is over it, paused or not: a
     /// paused game is looked at, and Unity's own Pause button says it is paused. Only the Game view: the Scene view's
     /// camera previews are left as they are. Tools ▸ Glitch Art Studio ▸ Game View Shade turns it off.
     /// </summary>
@@ -81,56 +81,48 @@ namespace GlitchArt.Studio
             title.style.fontSize = 54; title.style.unityFontStyleAndWeight = FontStyle.Bold;
             title.style.color = new Color(1f, 1f, 1f, 0.95f);
             title.style.unityTextAlign = TextAnchor.MiddleCenter;
+            // Play, and beside it Fast Play: the same game without reloading scripts and scene (FastPlay).
+            var buttons = new VisualElement { name = "buttons", pickingMode = PickingMode.Ignore };
+            buttons.style.flexDirection = FlexDirection.Row; buttons.style.marginTop = 10;
             var button = new Button { name = "button" };
-            button.style.fontSize = 14; button.style.marginTop = 10; button.style.paddingLeft = 18; button.style.paddingRight = 18; button.style.height = 30;
             button.clicked += () => EditorApplication.isPlaying = true;
+            var fast = new Button { name = "fast", tooltip = FastPlay.Tooltip };
+            fast.clicked += FastPlay.Toggle;
+            foreach (var b in new[] { button, fast })
+            {
+                b.style.fontSize = 14; b.style.paddingLeft = 8; b.style.paddingRight = 16; b.style.height = 30; // the icon sits near the left edge
+                b.style.marginLeft = b.style.marginRight = 4;
+                buttons.Add(b);
+            }
             var small = new Label { name = "small", pickingMode = PickingMode.Ignore };
             small.style.fontSize = 12; small.style.marginTop = 10; small.style.maxWidth = 460;
             small.style.whiteSpace = WhiteSpace.Normal;
             small.style.color = new Color(1f, 1f, 1f, 0.7f);
             small.style.unityTextAlign = TextAnchor.MiddleCenter;
-            shade.Add(title); shade.Add(button); shade.Add(small);
+            shade.Add(title); shade.Add(buttons); shade.Add(small);
             root.Add(shade);
             return shade;
-        }
-
-        /// <summary>
-        /// Whether the scene shows an interface of its own outside Play (a UI Toolkit document with something in it: a
-        /// HUD's preview): then the view is not shaded, which would hide it, and only a small line at the top says
-        /// the game is not running.
-        /// </summary>
-        public static bool SceneHasInterface()
-        {
-            foreach (var document in UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
-            {
-                if (!document.isActiveAndEnabled) continue;
-                var root = document.rootVisualElement;
-                if (root != null && root.childCount > 0) return true;
-            }
-            return false;
         }
 
         static void Fill(VisualElement shade)
         {
             string cmd = Application.platform == RuntimePlatform.OSXEditor ? "⌘" : "Ctrl+";
-            bool small = SceneHasInterface();
-            var title = shade.Q<Label>("title"); var button = shade.Q<Button>("button"); var text = shade.Q<Label>("small");
-            // Shaded, the words in the middle; or, over an interface to be seen, a line at the top and nothing else.
-            shade.style.backgroundColor = small ? Color.clear : new Color(0.06f, 0.06f, 0.07f, 0.72f);
-            shade.style.flexDirection = small ? FlexDirection.Row : FlexDirection.Column;
-            shade.style.alignItems = small ? Align.FlexStart : Align.Center;
-            shade.style.paddingTop = small ? 6 : 0;
-            title.text = "Not playing";
-            title.style.fontSize = small ? 12 : 54;
-            title.style.backgroundColor = small ? new Color(0.06f, 0.06f, 0.07f, 0.8f) : Color.clear;
-            title.style.paddingLeft = title.style.paddingRight = small ? 8 : 0;
-            title.style.height = small ? new StyleLength(20f) : new StyleLength(StyleKeyword.Auto);
-            button.text = "▶  Play";
-            button.style.fontSize = small ? 11 : 14; button.style.height = small ? 20 : 30;
-            button.style.marginTop = small ? 0 : 10; button.style.marginLeft = small ? 4 : 0;
-            button.style.paddingLeft = button.style.paddingRight = small ? 8 : 18;
-            text.style.display = small ? DisplayStyle.None : DisplayStyle.Flex;
-            text.text = $"This is the camera's view of the scene as it is: nothing moves and nothing answers the mouse or the keys until the game runs. Press Play ({cmd}P).";
+            // The same shade in every scene, an interface of its own (a HUD's preview) or not: it is seen through it.
+            shade.style.backgroundColor = new Color(0.06f, 0.06f, 0.07f, 0.72f);
+            shade.Q<Label>("title").text = "Not playing";
+            // Unity's icons, as on its toolbar: its Play icon, and Fast Play's bolt drawn in the same grey.
+            var play = shade.Q<Button>("button"); var fast = shade.Q<Button>("fast");
+            play.text = " Play"; play.iconImage = EditorGUIUtility.IconContent("PlayButton").image as Texture2D;
+            fast.text = " Fast Play"; fast.iconImage = FastPlay.Icon;
+            // Both icons 20 points high, larger than the toolbar's 16: they are read from further, under a 54-point title.
+            const int icon = 20;
+            foreach (var (image, width) in new[] { (play.Q<Image>(), icon), (fast.Q<Image>(), icon * FastPlay.IconWidth / 16) })
+            {
+                if (image == null) continue;
+                image.style.width = image.style.minWidth = width; image.style.height = image.style.minHeight = icon;
+                image.style.flexShrink = 0; image.style.marginLeft = 0;
+            }
+            shade.Q<Label>("small").text = $"This is the camera's view of the scene as it is: nothing moves and nothing answers the mouse or the keys until the game runs. Press Play ({cmd}P), or Fast Play (⇧⌥P) to start at once without reloading scripts and scene.";
         }
     }
 }
