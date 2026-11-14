@@ -51,6 +51,8 @@ namespace GlitchArt.Studio
     {
         /// <summary>The plugin's package (io.glitchr....): its display name is the page's title.</summary>
         protected abstract string PackageName { get; }
+        /// <summary>The package this tutorial is for (the toolkit's page finds it by it).</summary>
+        public string PackageId => PackageName;
         /// <summary>The plugin's name; the package's display name unless given.</summary>
         protected virtual string ProductName
         {
@@ -80,7 +82,7 @@ namespace GlitchArt.Studio
         int looked = -1;
         Vector2 scroll;
         double polled;
-        GUIStyle title, about, stepTitle, stepState, text, number, next;
+        GUIStyle heading, about, stepTitle, stepState, text, number, next;
 
         string Key(int i) => "GlitchArt.Tutorial." + PackageName + "." + i;
 
@@ -121,7 +123,7 @@ namespace GlitchArt.Studio
             steps ??= Steps.ToArray();
             product ??= ProductName;
             bool pro = EditorGUIUtility.isProSkin;
-            title ??= new GUIStyle(EditorStyles.boldLabel) { fontSize = 15, padding = new RectOffset(10, 10, 10, 0) };
+            heading ??= new GUIStyle(EditorStyles.boldLabel) { fontSize = 15, padding = new RectOffset(10, 10, 10, 0) };
             about ??= new GUIStyle(EditorStyles.wordWrappedLabel) { padding = new RectOffset(10, 10, 2, 6), normal = { textColor = pro ? new Color(0.7f, 0.7f, 0.7f) : new Color(0.3f, 0.3f, 0.3f) } };
             stepTitle ??= new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleLeft };
             stepState ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight };
@@ -134,7 +136,7 @@ namespace GlitchArt.Studio
             int current = Current(done);
             int count = done.Count(d => d);
 
-            GUILayout.Label($"Getting started with {product}", title);
+            GUILayout.Label($"Getting started with {product}", heading);
             GUILayout.Label(string.IsNullOrEmpty(About) ? $"{count} of {steps.Length} steps done" : $"{About}  ({count} of {steps.Length} done)", about);
 
             scroll = EditorGUILayout.BeginScrollView(scroll);

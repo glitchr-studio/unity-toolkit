@@ -1,0 +1,100 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace GlitchArt.Studio
+{
+    /// <summary>
+    /// The toolkit's settings for a project, kept in ProjectSettings/GlitchArtToolkit.json (with the project, so
+    /// everyone working on it shares them) and edited under Project Settings ▸ Glitch Art Toolkit: the Scene camera a
+    /// project opens with, and how narrow a Welcome page's buttons may get before they go one a row - for every
+    /// plugin's Welcome page, all built on the toolkit's (<see cref="WelcomeWindow"/>). The same page shows Glitch Art
+    /// MCP: this editor connected or not, or how to get it.
+    /// </summary>
+    [Serializable]
+    public class ToolkitSettings
+    {
+        public const string Path = "ProjectSettings/GlitchArtToolkit.json";
+        public const float DefaultButtonWidth = 100f;
+
+        [Tooltip("The Scene camera a project opens with until each person picks their own: Default, Scene or Orbital.")]
+        public string sceneCamera = "";
+        [Tooltip("A Welcome page's buttons go two a row while each is at least this wide (points); one a row below.")]
+        public float welcomeButtonMinWidth = DefaultButtonWidth;
+
+        static ToolkitSettings cached;
+        static DateTime cachedAt;
+
+        /// <summary>The project's settings, read again when the file changes (a pull, another editor).</summary>
+        public static ToolkitSettings Current
+        {
+            get
+            {
+                var at = File.Exists(Path) ? File.GetLastWriteTimeUtc(Path) : DateTime.MinValue;
+                if (cached != null && at == cachedAt) return cached;
+                cachedAt = at;
+                cached = new ToolkitSettings();
+                try { if (File.Exists(Path)) JsonUtility.FromJsonOverwrite(File.ReadAllText(Path), cached); }
+                catch (Exception) { cached = new ToolkitSettings(); }
+                if (cached.welcomeButtonMinWidth <= 0f) cached.welcomeButtonMinWidth = DefaultButtonWidth;
+                return cached;
+            }
+        }
+
+        public void Save()
+        {
+            File.WriteAllText(Path, JsonUtility.ToJson(this, true));
+            cached = this; cachedAt = File.GetLastWriteTimeUtc(Path);
+        }
+
+        static readonly string[] Cameras = { "", "Default", "Scene", "Orbital" };
+        static readonly GUIContent[] CameraNames = { new("Not set (Scene)"), new("Default (Unity's own)"), new("Scene"), new("Orbital") };
+
+        [SettingsProvider]
+        static SettingsProvider Provider() => new("Project/Glitch Art Toolkit", SettingsScope.Project)
+        {
+            keywords = new[] { "Welcome", "buttons", "width", "Scene camera", "Glitch Art", "MCP", "port", "server" },
+            guiHandler = _ =>
+            {
+                var s = Current;
+                EditorGUI.BeginChangeCheck();
+                EditorGUIUtility.labelWidth = 220f;
+                GUILayout.Label("Welcome pages", EditorStyles.boldLabel);
+                float width = EditorGUILayout.Slider(new GUIContent("Narrowest button (points)", "Every plugin's Welcome page puts its buttons two a row while each is at least this wide, one a row below. 100 by default."),
+                    s.welcomeButtonMinWidth, 60f, 300f);
+                GUILayout.Space(8f);
+                GUILayout.Label("Scene camera", EditorStyles.boldLabel);
+                int was = Mathf.Max(0, Array.FindIndex(Cameras, c => string.Equals(c, s.sceneCamera, StringComparison.OrdinalIgnoreCase)));
+                int chosen = EditorGUILayout.Popup(new GUIContent("The project opens with", "Until each person picks their own in the Scene view's Camera bar"), was, CameraNames);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    s.welcomeButtonMinWidth = Mathf.Round(width);
+                    s.sceneCamera = Cameras[chosen];
+                    s.Save();
+                    foreach (var w in Resources.FindObjectsOfTypeAll<WelcomeWindow>()) w.Repaint();
+                }
+                EditorGUILayout.LabelField($"Kept in {Path}, with the project.", EditorStyles.miniLabel);
+
+                // Glitch Art MCP (io.glitchr.mcp): this editor's connection; its own settings are in its window.
+                GUILayout.Space(12f);
+                GUILayout.Label("Glitch Art MCP", EditorStyles.boldLabel);
+                if (McpLink.Installed)
+                {
+                    bool serving = McpLink.Running;
+                    bool serve = EditorGUILayout.Toggle(new GUIContent("This editor connected", "AI tools (Claude Code and the like) reach this editor through the MCP server. Disconnecting asks first; the shared server keeps running."), serving);
+                    if (serve != serving) McpLink.Toggle();
+                    EditorGUILayout.LabelField("Address", serving ? McpLink.Url : "-");
+                    if (GUILayout.Button("Open Glitch Art MCP", GUILayout.Width(160f))) McpLink.OpenWindow();
+                }
+                else
+                {
+                    EditorGUILayout.LabelField("Not in this project.", EditorStyles.miniLabel);
+                    if (GUILayout.Button(McpLink.GetLabel, GUILayout.Width(160f))) McpLink.Get();
+                }
+            },
+        };
+    }
+}
+#endif

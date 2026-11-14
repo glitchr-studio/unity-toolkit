@@ -17,6 +17,11 @@
     ],
     "versionDefines": [
         {
+            "name": "io.glitchr.mcp",
+            "expression": "",
+            "define": "GLITCHART_STUDIO_MCP"
+        },
+        {
             "name": "com.coplaydev.unity-mcp",
             "expression": "",
             "define": "GLITCHART_STUDIO_MCP"

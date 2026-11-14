@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Glitch Art MCP is the MCP for Unity fork (io.glitchr.mcp; com.coplaydev.unity-mcp where the tagged fork is still in
+  use), found by reflection: the toolkit works with it or without it. The toolkit's own small MCP server is removed.
+  The Welcome pages' MCP pill shows this editor connected or not and its address's port; a click disconnects it, after
+  confirmation (the shared server and the other editors keep running), or connects it; without Glitch Art MCP the pill
+  offers to link the local clone (Packages/io.glitchr.mcp, git-ignored), else to add it from GitHub.
+- The version pill opens the Welcome page's Build part and brings it into view; the part says everything once: version,
+  package, commit or folder, when the code was compiled here, Unity, the build target, the pipeline, Copy all for a bug
+  report. Both pills light up under the pointer and darken while pressed.
+- Project Settings > Glitch Art Toolkit (ProjectSettings/GlitchArtToolkit.json, shared with the project): the Welcome
+  pages' narrowest button, the Scene camera a project opens with, and Glitch Art MCP's connection.
+- The toolkit's page lists the Glitch Art plugins installed (Glitch Art MCP, Flash Weaver, Tile Weaver, Sim Weaver,
+  Forge Store, Forge Seal, any other io.glitchr package), each with Open (its Welcome page, else its tutorial, or MCP's
+  window); plugins not installed are not listed. A Welcome page's parts start folded.
+
+- Welcome pages: the buttons stay two a row down to halves of 100 points (one a row below); a title or a line under
+  it too long for its button wraps onto two lines.
+
+- Fast Play (`FastPlay`): Play without reloading the scripts or the scene. A Fast Play button (a Play triangle with a small lightning bolt) beside Unity's Play,
+  Pause and Step and drawn as they are (Unity 6000.3 and newer: their grey, corners, size and icon colour, from
+  `FastPlay.uss`; pressed while a Fast Play runs, clicked then it stops), a Fast Play button beside Play in the Game
+  view's "Not playing" shade (both with Unity's icons), and Edit ▸ Play Mode ▸ Fast Play (⇧⌥P). Unity's Enter Play Mode
+  Options are set to "Do not reload Domain or Scene" for that one Play and put back as soon as the game runs (again
+  at the stop, and at the next start-up after a crash), so Unity's own Play keeps reloading. Static fields keep their
+  values from the last run. After Jonathan Tremblay's Unity Fast Play (MIT).
+
 - Tutorials: TutorialWindow, the contract of a plugin's tutorial beside its Welcome page. A plugin gives its steps
   (a name, a sentence, optionally how the page knows the step is done and a button that does it); the page numbers
   them, ticks those done, opens the one to do now and says what is next at the bottom. The toolkit's own:

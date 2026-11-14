@@ -67,7 +67,7 @@ using UnityEditor.PackageManager;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
-public static class PackagePublisher
+public static partial class PackagePublisher
 {
     public enum Mode { Raw, Compiled, Obfuscated }
 
@@ -161,24 +161,7 @@ public static class PackagePublisher
         try
         {
             Config config = LoadConfig(source, configPath, info);
-            if (config == null || !VersionMatches(source, info, config)) return null;
-            if (Directory.Exists(stage)) Directory.Delete(stage, true);
-            Directory.CreateDirectory(stage);
-
-            HashSet<string> testDirs = TestFolders(source);
-            ignored = CompileRules(IgnoreLines(source).Concat(config.exclude));
-            if (mode == Mode.Raw)
-            {
-                CopyTree(source, stage, testDirs, keepCode: true);
-                AddFiles(project, stage, config);
-            }
-            else if (!StageCompiled(info, source, stage, testDirs, mode, outDir, project, config))
-                return null;
-
-            StageLayouts(stage);
-            RemoveEmptyFolders(stage);
-            GenerateMissingMetas(stage, config);
-            if (!OutputIsClean(stage, mode, config)) return null;
+            if (config == null || !Stage(info, mode, config, stage, outDir, null)) return null;
 
             string fileName = config.fileName.Replace("{name}", info.name).Replace("{version}", info.version);
             string output = config.format == "unitypackage"
@@ -193,6 +176,36 @@ public static class PackagePublisher
             Debug.LogError($"[Publish] {info.name} ({ModeName(mode)}) failed: {e.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Puts a package's files into <paramref name="stage"/> in a form, as <paramref name="config"/> says, checked and
+    /// ready to be written out. <paramref name="keepAsSource"/>: assemblies that ship as source in a compiled form (an
+    /// assembly that switches itself on with another package always does). False (the reason logged) when it cannot.
+    /// </summary>
+    static bool Stage(PackageInfo info, Mode mode, Config config, string stage, string outDir, ICollection<string> keepAsSource)
+    {
+        string source = info.resolvedPath;
+        string project = Directory.GetParent(Application.dataPath).FullName;
+        if (!VersionMatches(source, info, config)) return false;
+        if (Directory.Exists(stage)) Directory.Delete(stage, true);
+        Directory.CreateDirectory(stage);
+
+        HashSet<string> testDirs = TestFolders(source);
+        ignored = CompileRules(IgnoreLines(source).Concat(config.exclude));
+        var sourceDirs = new List<string>();
+        if (mode == Mode.Raw)
+        {
+            CopyTree(source, stage, testDirs, keepCode: true);
+            AddFiles(project, stage, config);
+        }
+        else if (!StageCompiled(info, source, stage, testDirs, mode, outDir, project, config, keepAsSource, sourceDirs))
+            return false;
+
+        StageLayouts(stage);
+        RemoveEmptyFolders(stage);
+        GenerateMissingMetas(stage, config);
+        return OutputIsClean(stage, mode, config, sourceDirs);
     }
 
     static string ModeName(Mode mode) => mode == Mode.Obfuscated ? "compiled + obfuscated" : mode.ToString().ToLowerInvariant();
@@ -249,8 +262,9 @@ public static class PackagePublisher
     }
 
     static bool StageCompiled(PackageInfo info, string source, string stage, HashSet<string> testDirs, Mode mode, string outDir,
-                              string project, Config config)
+                              string project, Config config, ICollection<string> keepAsSource = null, List<string> sourceDirs = null)
     {
+        var asSource = new List<(string dir, AsmdefJson def, string file)>();
         // After a failed compile Library/ScriptAssemblies still holds the last good DLLs, older than the sources. Unity
         // says so itself; file dates cannot: a compile whose output is unchanged leaves the DLL's date as it was, older
         // than scripts just checked out.
@@ -265,6 +279,14 @@ public static class PackagePublisher
         {
             if (InAny(asmdef, testDirs) || Ignored(source, asmdef)) continue;
             var def = JsonUtility.FromJson<AsmdefJson>(File.ReadAllText(asmdef));
+            // An assembly that switches itself on when another package is there ships as source, with its switch: a DLL
+            // of it would load without that package and fail in the customer's project. So does one the release names.
+            if (IsOptional(def) || (keepAsSource != null && keepAsSource.Contains(def.name)))
+            {
+                asSource.Add((Path.GetDirectoryName(asmdef), def, asmdef));
+                Debug.Log($"[Publish] {def.name} ships as source" + (IsOptional(def) ? $" (it switches itself on with {string.Join(", ", def.versionDefines.Select(v => v.name))})" : ""));
+                continue;
+            }
             string dll = Path.Combine(compiled, def.name + ".dll");
             if (!File.Exists(dll))
             {
@@ -302,6 +324,7 @@ public static class PackagePublisher
             staged.Add(dst);
         }
         RewriteScriptReferences(stage, assemblies);
+        StageSourceAssemblies(source, stage, asSource, assemblies, sourceDirs);
 
         if (mode == Mode.Obfuscated)
         {
@@ -325,6 +348,68 @@ public static class PackagePublisher
         public string[] includePlatforms;
         public string[] defineConstraints;
         public string[] references;
+        public VersionDefineJson[] versionDefines;
+    }
+
+    [Serializable]
+    class VersionDefineJson
+    {
+        public string name, expression, define;
+    }
+
+    /// <summary>An assembly that switches itself on with another package: each of its define constraints is set by one of
+    /// its own version defines (SIMWEAVER_TOOLKIT when io.glitchr.toolkit is there).</summary>
+    static bool IsOptional(AsmdefJson def) =>
+        def.defineConstraints != null && def.defineConstraints.Length > 0 && def.versionDefines != null &&
+        def.defineConstraints.All(c => def.versionDefines.Any(v => v.define == c.TrimStart('!')));
+
+    // Source assemblies of a compiled form: their code and .meta files back in the stage, and their asmdef pointed at the
+    // DLLs of the assemblies they referenced (an asmdef names a DLL among its precompiled references, not among its
+    // references; the others, the toolkit's say, stay as they were).
+    static void StageSourceAssemblies(string source, string stage, List<(string dir, AsmdefJson def, string file)> asSource,
+                                      List<Assembly> compiled, List<string> sourceDirs)
+    {
+        string[] code = { ".cs", ".asmdef", ".asmref" };
+        foreach (var (dir, def, file) in asSource)
+        {
+            sourceDirs?.Add(Rel(source, dir));
+            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                string bare = f.EndsWith(".meta") ? f.Substring(0, f.Length - 5) : f;
+                if (!code.Contains(Path.GetExtension(bare)) || Hidden(Rel(source, f)) || Ignored(source, f)) continue;
+                string dst = Path.Combine(stage, Rel(source, f));
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(f, dst, true);
+            }
+            var toDlls = (def.references ?? new string[0]).Where(r => compiled.Any(a => a.Name == r)).ToList();
+            if (toDlls.Count == 0) continue;
+            string staged = Path.Combine(stage, Rel(source, file));
+            File.WriteAllText(staged, PointAtDlls(File.ReadAllText(staged), toDlls));
+            Debug.Log($"[Publish] {def.name}: references {string.Join(", ", toDlls)} as their DLLs");
+        }
+    }
+
+    /// <summary>An asmdef's text with these references moved to its precompiled references as DLLs (and its
+    /// references overridden, which a precompiled reference asks for). Only the "references" list is touched: the
+    /// same name elsewhere (a root namespace) stays.</summary>
+    public static string PointAtDlls(string asmdef, IList<string> names)
+    {
+        string text = Regex.Replace(asmdef, "(\"references\"\\s*:\\s*\\[)([^\\]]*)(\\])", m =>
+        {
+            var kept = Regex.Matches(m.Groups[2].Value, "\"([^\"]*)\"").Cast<Match>().Select(x => x.Groups[1].Value)
+                .Where(r => !names.Contains(r)).Select(r => "\n        \"" + r + "\"");
+            string list = string.Join(",", kept);
+            return m.Groups[1].Value + (list.Length > 0 ? list + "\n    " : "") + m.Groups[3].Value;
+        });
+        text = Regex.Replace(text, "\"overrideReferences\"\\s*:\\s*false", "\"overrideReferences\": true");
+        string dlls = string.Join(", ", names.Select(r => "\"" + r + ".dll\""));
+        if (Regex.IsMatch(text, "\"precompiledReferences\"\\s*:"))
+            text = Regex.Replace(text, "\"precompiledReferences\"\\s*:\\s*\\[([^\\]]*)\\]", m =>
+                "\"precompiledReferences\": [" + (m.Groups[1].Value.Trim().Length > 0 ? m.Groups[1].Value.Trim() + ", " : "") + dlls + "]");
+        else
+            text = Regex.Replace(text, "\\s*\\}\\s*$", ",\n    \"precompiledReferences\": [" + dlls + "]\n}\n");
+        if (!Regex.IsMatch(text, "\"overrideReferences\"")) text = Regex.Replace(text, "\\s*\\}\\s*$", ",\n    \"overrideReferences\": true\n}\n");
+        return text;
     }
 
     const string ScriptRef = @"\{fileID: 11500000, guid: ([0-9a-f]{32}), type: 3\}";
@@ -626,10 +711,12 @@ public static class PackagePublisher
                                            ".json", ".txt", ".md", ".xfl", ".svg", ".uss", ".uxml", ".shader" };
     static readonly Regex LocalPath = new Regex(@"(/Users/[^/\s""'<>]+/|/private/(?:tmp|var)/|/home/[^/\s""'<>]+/|[A-Za-z]:\\\\Users\\\\)");
 
-    static bool OutputIsClean(string stage, Mode mode, Config config)
+    static bool OutputIsClean(string stage, Mode mode, Config config, List<string> sourceDirs = null)
     {
         var problems = new List<string>();
-        Rule[] forbid = CompileRules((mode == Mode.Raw ? new string[0] : CompiledForbid).Concat(config.forbid), ignoreCase: true);
+        // (A compiled form forbids code, but for the assemblies that ship as source.)
+        var allowed = (sourceDirs ?? new List<string>()).Select(d => "!/" + d + "/");
+        Rule[] forbid = CompileRules((mode == Mode.Raw ? new string[0] : CompiledForbid).Concat(allowed).Concat(config.forbid), ignoreCase: true);
         foreach (string path in Directory.GetFileSystemEntries(stage, "*", SearchOption.AllDirectories))
         {
             string rel = Rel(stage, path);
@@ -756,7 +843,12 @@ public static class PackagePublisher
     // <guid>/asset.meta per file. Folders are entries too, without an asset: without them an install in an immutable
     // root drops their contents. The install root itself has none (its GUID is the project's own). The package.json
     // dependencies go in packagemanagermanifest/asset, which Unity merges into the project's manifest on import.
-    static string WriteUnityPackage(string stage, string file, PackageInfo info, Config config)
+    static string WriteUnityPackage(string stage, string file, PackageInfo info, Config config) =>
+        WriteUnityPackage(new List<(string, string)> { (stage, config.installRoot) }, file, ManifestJson(info));
+
+    /// <summary>One .unitypackage of several staged packages, each installing under its own root, and the dependencies
+    /// Unity merges into the project's manifest on import.</summary>
+    static string WriteUnityPackage(List<(string stage, string root)> parts, string file, string manifest)
     {
         var problems = new List<string>();
         var paths = new Dictionary<string, string>();   // GUID -> install path
@@ -764,11 +856,12 @@ public static class PackagePublisher
         using (var fs = File.Create(file))
         using (var gz = new GZipStream(fs, System.IO.Compression.CompressionLevel.Optimal))
         {
-            TarEntry(gz, "packagemanagermanifest/asset", Encoding.UTF8.GetBytes(ManifestJson(info)), mtime);
+            TarEntry(gz, "packagemanagermanifest/asset", Encoding.UTF8.GetBytes(manifest), mtime);
+            string stage = null, root = null;
 
             void Entry(string path, bool folder)
             {
-                string pathname = config.installRoot + "/" + Rel(stage, path);
+                string pathname = root + "/" + Rel(stage, path);
                 if (pathname.Split('/').Any(p => p != p.Trim())) problems.Add($"{pathname}: a name with leading or trailing space");
                 if (!File.Exists(path + ".meta")) { problems.Add($"{pathname}: no .meta"); return; }
                 byte[] meta = File.ReadAllBytes(path + ".meta");
@@ -793,7 +886,7 @@ public static class PackagePublisher
                     if (!f.EndsWith(".meta") && !Hidden(Rel(stage, f))) Entry(f, folder: false);
             }
 
-            Walk(stage);
+            foreach (var part in parts) { stage = part.stage; root = part.root; Walk(stage); }
             gz.Write(new byte[1024], 0, 1024);   // the tar's end: two empty blocks
         }
         if (problems.Count == 0) return file;
