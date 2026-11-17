@@ -8,9 +8,9 @@ namespace GlitchArt.Studio
 {
     /// <summary>
     /// The toolkit's settings for a project, kept in ProjectSettings/GlitchArtToolkit.json (with the project, so
-    /// everyone working on it shares them) and edited under Project Settings ▸ Glitch Art Toolkit: the Scene camera a
+    /// everyone working on it shares them) and edited under Project Settings ▸ Forge Toolkit: the Scene camera a
     /// project opens with, and how narrow a Welcome page's buttons may get before they go one a row - for every
-    /// plugin's Welcome page, all built on the toolkit's (<see cref="WelcomeWindow"/>). The same page shows Glitch Art
+    /// plugin's Welcome page, all built on the toolkit's (<see cref="WelcomeWindow"/>). The same page shows Forge
     /// MCP: this editor connected or not, or how to get it.
     /// </summary>
     [Serializable]
@@ -23,6 +23,8 @@ namespace GlitchArt.Studio
         public string sceneCamera = "";
         [Tooltip("A Welcome page's buttons go two a row while each is at least this wide (points); one a row below.")]
         public float welcomeButtonMinWidth = DefaultButtonWidth;
+        [Tooltip("The open scene's name over the Game view's shade (Not playing, Paused).")]
+        public bool shadeShowsSceneName = true;
 
         static ToolkitSettings cached;
         static DateTime cachedAt;
@@ -53,9 +55,9 @@ namespace GlitchArt.Studio
         static readonly GUIContent[] CameraNames = { new("Not set (Scene)"), new("Default (Unity's own)"), new("Scene"), new("Orbital") };
 
         [SettingsProvider]
-        static SettingsProvider Provider() => new("Project/Glitch Art Toolkit", SettingsScope.Project)
+        static SettingsProvider Provider() => new("Project/Forge Toolkit", SettingsScope.Project)
         {
-            keywords = new[] { "Welcome", "buttons", "width", "Scene camera", "Glitch Art", "MCP", "port", "server" },
+            keywords = new[] { "Welcome", "buttons", "width", "Scene camera", "Game view", "shade", "scene name", "Forge", "MCP", "port", "server" },
             guiHandler = _ =>
             {
                 var s = Current;
@@ -65,6 +67,9 @@ namespace GlitchArt.Studio
                 float width = EditorGUILayout.Slider(new GUIContent("Narrowest button (points)", "Every plugin's Welcome page puts its buttons two a row while each is at least this wide, one a row below. 100 by default."),
                     s.welcomeButtonMinWidth, 60f, 300f);
                 GUILayout.Space(8f);
+                GUILayout.Label("Game view", EditorStyles.boldLabel);
+                bool sceneName = EditorGUILayout.Toggle(new GUIContent("Scene's name on the shade", "The open scene's name over the Game view's shade (Not playing, Paused)."), s.shadeShowsSceneName);
+                GUILayout.Space(8f);
                 GUILayout.Label("Scene camera", EditorStyles.boldLabel);
                 int was = Mathf.Max(0, Array.FindIndex(Cameras, c => string.Equals(c, s.sceneCamera, StringComparison.OrdinalIgnoreCase)));
                 int chosen = EditorGUILayout.Popup(new GUIContent("The project opens with", "Until each person picks their own in the Scene view's Camera bar"), was, CameraNames);
@@ -72,21 +77,23 @@ namespace GlitchArt.Studio
                 {
                     s.welcomeButtonMinWidth = Mathf.Round(width);
                     s.sceneCamera = Cameras[chosen];
+                    s.shadeShowsSceneName = sceneName;
                     s.Save();
+                    GameViewShade.Refresh();
                     foreach (var w in Resources.FindObjectsOfTypeAll<WelcomeWindow>()) w.Repaint();
                 }
                 EditorGUILayout.LabelField($"Kept in {Path}, with the project.", EditorStyles.miniLabel);
 
-                // Glitch Art MCP (io.glitchr.mcp): this editor's connection; its own settings are in its window.
+                // Forge MCP (io.glitchr.mcp): this editor's connection; its own settings are in its window.
                 GUILayout.Space(12f);
-                GUILayout.Label("Glitch Art MCP", EditorStyles.boldLabel);
+                GUILayout.Label("Forge MCP", EditorStyles.boldLabel);
                 if (McpLink.Installed)
                 {
                     bool serving = McpLink.Running;
                     bool serve = EditorGUILayout.Toggle(new GUIContent("This editor connected", "AI tools (Claude Code and the like) reach this editor through the MCP server. Disconnecting asks first; the shared server keeps running."), serving);
                     if (serve != serving) McpLink.Toggle();
                     EditorGUILayout.LabelField("Address", serving ? McpLink.Url : "-");
-                    if (GUILayout.Button("Open Glitch Art MCP", GUILayout.Width(160f))) McpLink.OpenWindow();
+                    if (GUILayout.Button("Open Forge MCP", GUILayout.Width(160f))) McpLink.OpenWindow();
                 }
                 else
                 {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Game view's shade covers a paused game too: "Paused", with Resume and Step where Not playing has Play and
+  Fast Play. Each shade carries a "Show this" box: unticked, that shade stays away (Tools > Forge Toolkit > Game View
+  Shade, or Game View Shade When Paused, brings it back; both kept per user). The open scene's name can stand over
+  the title: Project Settings > Forge Toolkit > Scene's name on the shade (kept with the project, on by default).
 - Glitch Art MCP is the MCP for Unity fork (io.glitchr.mcp; com.coplaydev.unity-mcp where the tagged fork is still in
   use), found by reflection: the toolkit works with it or without it. The toolkit's own small MCP server is removed.
   The Welcome pages' MCP pill shows this editor connected or not and its address's port; a click disconnects it, after
