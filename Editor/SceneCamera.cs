@@ -213,15 +213,22 @@ namespace GlitchArt.Studio
         /// <summary>Whether a left drag turns the view (else it slides it): Orbital turns, Scene slides, Option swaps them.</summary>
         public static bool Turns(SceneCameraMode mode, bool option) => (mode == SceneCameraMode.Orbital) != option;
 
+        /// <summary>The largest size a zoom takes a view to: beyond it nothing of a scene is left to see.</summary>
+        public const float LargestSize = 1e6f;
+
         /// <summary>
         /// A view zoomed by a factor (below 1 comes closer) toward a point, which stays where it is on screen: the
         /// view's pivot and size are scaled about the point.
         /// </summary>
         public static void ZoomAbout(Vector3 pivot, float size, Vector3 point, float factor, out Vector3 newPivot, out float newSize)
         {
-            newSize = Mathf.Max(1e-4f, size * factor);
+            newSize = Mathf.Clamp(size * factor, 1e-4f, Mathf.Max(size, LargestSize));
             factor = newSize / Mathf.Max(1e-6f, size);
             newPivot = point + (pivot - point) * factor;
+            // (A point far behind what is seen, a sky's box say, would throw the view away from the scene with every
+            // step out: the pivot goes no further in one step than twice the size it comes to.)
+            var moved = newPivot - pivot; float most = 2f * newSize;
+            if (factor > 1f && moved.sqrMagnitude > most * most) newPivot = pivot + moved.normalized * most;
         }
 
         /// <summary>
@@ -533,15 +540,23 @@ namespace GlitchArt.Studio
             GesturesTaken++;
         }
 
-        // The ray under a point of the view, from the view's own numbers (its camera moves only when it next draws).
+        // The ray under a point of the view, from the view's own numbers (its camera moves only when it next draws):
+        // worked out from the angle of view and the window's shape, not asked of the camera, which refuses with an
+        // error ("Screen position out of view frustum") when its planes are very far apart, as in a view zoomed out
+        // over tens of thousands of kilometres.
         static Ray RayAt(SceneView view, Vector2 gui)
         {
             var cam = view.camera;
-            float scale = EditorGUIUtility.pixelsPerPoint;
-            var r = cam.ScreenPointToRay(new Vector3(gui.x * scale, cam.pixelHeight - gui.y * scale, 0f));
-            var inverse = Quaternion.Inverse(cam.transform.rotation);
+            float scale = EditorGUIUtility.pixelsPerPoint, w = Mathf.Max(1f, cam.pixelWidth), h = Mathf.Max(1f, cam.pixelHeight);
+            float x = gui.x * scale / w * 2f - 1f, y = 1f - gui.y * scale / h * 2f, aspect = w / h;
             var eye = view.pivot - view.rotation * Vector3.forward * view.cameraDistance;
-            return new Ray(eye + view.rotation * (inverse * (r.origin - cam.transform.position)), view.rotation * (inverse * r.direction));
+            if (cam.orthographic)
+            {
+                float half = cam.orthographicSize;
+                return new Ray(eye + view.rotation * new Vector3(x * half * aspect, y * half, 0f), view.rotation * Vector3.forward);
+            }
+            float t = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return new Ray(eye, view.rotation * new Vector3(x * t * aspect, y * t, 1f).normalized);
         }
 
         static MethodInfo intersectRayMesh;
@@ -770,14 +785,16 @@ namespace GlitchArt.Studio
                     // Control and Command are Unity's (snapping, toggling a selection); so are the other buttons.
                     handlePressed = false;
                     if (e.button != 0 || e.control || e.command) break;
-                    // Double clicks: plain, the view zoomed in on the selection (the first click made it), its angle kept; with
-                    // Shift, back out to the parent the first Shift + click selected; with Option + Shift, the view's
-                    // angle set back, its zoom kept.
+                    // Double clicks: plain, the view zoomed in on what is under the pointer (the first click selected
+                    // it), or by a step toward the pointer over nothing, its angle kept; with Shift, a step back out;
+                    // with Option + Shift, the view's angle set back, its zoom kept.
                     if (e.clickCount == 2 && !Any(clickOwners))
                     {
                         if (e.alt && e.shift) { ResetAngle(view, e.mousePosition); e.Use(); break; }
-                        if (e.shift && !e.alt) { ZoomOut(view); e.Use(); break; }
-                        if (!e.alt && FocusAt(view, e.mousePosition)) { e.Use(); break; }
+                        // (With Shift: a step back out, away from the pointer. Plain, over nothing: a step in toward
+                        // where the pointer is, so a double click always goes somewhere.)
+                        if (e.shift && !e.alt) { ZoomToward(view, e.mousePosition, DoubleClickOut); e.Use(); break; }
+                        if (!e.alt) { if (!FocusAt(view, e.mousePosition)) ZoomToward(view, e.mousePosition, DoubleClickIn); e.Use(); break; }
                     }
                     pendingShift = e.shift && !e.alt;
                     if (OnAHandle(view, e.mousePosition)) { handlePressed = !e.alt; pressedAt = e.mousePosition; break; }
@@ -1362,6 +1379,24 @@ namespace GlitchArt.Studio
                 catch (Exception) { }
             }
             return false;
+        }
+
+        /// <summary>A double click's step: half as far in, twice as far out.</summary>
+        public const float DoubleClickIn = 0.5f, DoubleClickOut = 2f;
+
+        /// <summary>
+        /// A step of zoom toward a point of a Scene view (factor below 1 comes closer, over 1 backs out), its angle
+        /// kept and what is under the pointer staying under it, flown and not jumped. A double click over nothing,
+        /// and Shift + double click anywhere.
+        /// </summary>
+        public static void ZoomToward(SceneView view, Vector2 gui, float factor)
+        {
+            if (view == null) return;
+            var point = Reference(view, gui, out _);
+            ZoomAbout(view.pivot, view.size, point, factor, out var pivot, out float size);
+            view.LookAt(pivot, view.rotation, Mathf.Max(1e-3f, size));
+            flatOn = null;
+            GesturesTaken++;
         }
 
         /// <summary>

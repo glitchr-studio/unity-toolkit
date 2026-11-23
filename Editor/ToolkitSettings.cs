@@ -21,6 +21,11 @@ namespace GlitchArt.Studio
 
         [Tooltip("The Scene camera a project opens with until each person picks their own: Default, Scene or Orbital.")]
         public string sceneCamera = "";
+        [Tooltip("The model a camera is drawn as in the Scene view (an asset's path); the toolkit's reflex camera while empty.")]
+        public string sceneCameraModel = "";
+        [Tooltip("The camera model's length on the screen, in handle sizes (a move handle's arrow is 1 long).")]
+        public float sceneCameraSize = DefaultCameraSize;
+        public const float DefaultCameraSize = 0.35f;
         [Tooltip("A Welcome page's buttons go two a row while each is at least this wide (points); one a row below.")]
         public float welcomeButtonMinWidth = DefaultButtonWidth;
         [Tooltip("The open scene's name over the Game view's shade (Not playing, Paused).")]
@@ -41,6 +46,7 @@ namespace GlitchArt.Studio
                 try { if (File.Exists(Path)) JsonUtility.FromJsonOverwrite(File.ReadAllText(Path), cached); }
                 catch (Exception) { cached = new ToolkitSettings(); }
                 if (cached.welcomeButtonMinWidth <= 0f) cached.welcomeButtonMinWidth = DefaultButtonWidth;
+                if (cached.sceneCameraSize <= 0f) cached.sceneCameraSize = DefaultCameraSize;
                 return cached;
             }
         }
@@ -57,7 +63,7 @@ namespace GlitchArt.Studio
         [SettingsProvider]
         static SettingsProvider Provider() => new("Project/Forge Toolkit", SettingsScope.Project)
         {
-            keywords = new[] { "Welcome", "buttons", "width", "Scene camera", "Game view", "shade", "scene name", "Forge", "MCP", "port", "server" },
+            keywords = new[] { "Welcome", "buttons", "width", "Scene camera", "camera model", "Game view", "shade", "scene name", "Forge", "MCP", "port", "server" },
             guiHandler = _ =>
             {
                 var s = Current;
@@ -73,13 +79,20 @@ namespace GlitchArt.Studio
                 GUILayout.Label("Scene camera", EditorStyles.boldLabel);
                 int was = Mathf.Max(0, Array.FindIndex(Cameras, c => string.Equals(c, s.sceneCamera, StringComparison.OrdinalIgnoreCase)));
                 int chosen = EditorGUILayout.Popup(new GUIContent("The project opens with", "Until each person picks their own in the Scene view's Camera bar"), was, CameraNames);
+                var modelWas = string.IsNullOrEmpty(s.sceneCameraModel) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(s.sceneCameraModel);
+                var model = (GameObject)EditorGUILayout.ObjectField(new GUIContent("Cameras drawn as", "A model of the project, looking along +z, drawn for each camera in the Scene view and fitted to size. None: the toolkit's reflex camera."),
+                    modelWas, typeof(GameObject), false);
+                float modelSize = EditorGUILayout.Slider(new GUIContent("Camera model's size", "Its length on the screen, where a move handle's arrow is 1 long. 0.35 by default."), s.sceneCameraSize, 0.1f, 1.5f);
                 if (EditorGUI.EndChangeCheck())
                 {
+                    s.sceneCameraSize = modelSize;
+                    s.sceneCameraModel = model != null ? AssetDatabase.GetAssetPath(model) : "";
                     s.welcomeButtonMinWidth = Mathf.Round(width);
                     s.sceneCamera = Cameras[chosen];
                     s.shadeShowsSceneName = sceneName;
                     s.Save();
                     GameViewShade.Refresh();
+                    SceneCameraView.Reload();
                     foreach (var w in Resources.FindObjectsOfTypeAll<WelcomeWindow>()) w.Repaint();
                 }
                 EditorGUILayout.LabelField($"Kept in {Path}, with the project.", EditorStyles.miniLabel);

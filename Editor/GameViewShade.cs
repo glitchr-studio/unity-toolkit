@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEditor;
 using UnityEngine;
@@ -8,10 +9,10 @@ namespace GlitchArt.Studio
     /// <summary>
     /// The Game view says when the game is stopped: outside Play it is shaded, with "Not playing" and a Play button
     /// and a Fast Play button over it (the view under it is still the camera's, still seen, and so is an interface the scene shows outside
-    /// Play, a HUD's preview: the shade is the same in every scene). A paused game is shaded too, with "Paused", a
-    /// Resume and a Step button; running, nothing is over it. Each shade has a "Show this" box on it: unticked, that
-    /// shade stays away (a paused game is then looked at bare) until the menu brings it back. The open scene's name
-    /// can stand over the title (Project Settings ▸ Forge Toolkit). Only the Game view: the Scene view's camera
+    /// Play, a HUD's preview: the shade is the same in every scene). A paused game is shaded too, with "Pausing", a
+    /// Resume and a Step button; running, nothing is over it. An Overlay box at the top right of the view, there
+    /// with the shade on or off: unticked, that shade fades away (a paused game is then looked at bare), ticked it
+    /// fades back in. The open scene's name is the large line, the state a small one under it (Project Settings ▸ Forge Toolkit). Only the Game view: the Scene view's camera
     /// previews are left as they are. Tools ▸ Forge Toolkit ▸ Game View Shade, and ... When Paused, turn them on and off.
     /// </summary>
     [InitializeOnLoad]
@@ -74,7 +75,7 @@ namespace GlitchArt.Studio
         {
             if (GameView == null) return;
             var state = Now;
-            if (state == State.NotPlaying && !Enabled || state == State.Paused && !PausedEnabled) state = State.Running;
+            bool on = state == State.Paused ? PausedEnabled : Enabled;
             foreach (var o in Resources.FindObjectsOfTypeAll(GameView))
             {
                 if (o is not EditorWindow window) continue;
@@ -85,6 +86,7 @@ namespace GlitchArt.Studio
                 shade ??= Build(root);
                 shade.style.display = DisplayStyle.Flex;
                 Fill(shade, state);
+                Show(shade, on);
             }
         }
 
@@ -94,13 +96,18 @@ namespace GlitchArt.Studio
             var shade = new VisualElement { name = Name, pickingMode = PickingMode.Ignore };
             shade.style.position = Position.Absolute;
             shade.style.left = 0; shade.style.right = 0; shade.style.bottom = 0; shade.style.top = 21;
-            shade.style.alignItems = Align.Center; shade.style.justifyContent = Justify.Center;
+            // The shade itself: it fades in and out with the box at the top right, which stays.
+            var panel = new VisualElement { name = "panel", pickingMode = PickingMode.Ignore };
+            panel.style.position = Position.Absolute;
+            panel.style.left = 0; panel.style.right = 0; panel.style.bottom = 0; panel.style.top = 0;
+            panel.style.alignItems = Align.Center; panel.style.justifyContent = Justify.Center;
+            panel.style.transitionProperty = new List<StylePropertyName> { "opacity" };
+            panel.style.transitionDuration = new List<TimeValue> { new TimeValue(Fade, TimeUnit.Millisecond) };
             var scene = new Label { name = "scene", pickingMode = PickingMode.Ignore };
-            scene.style.fontSize = 16; scene.style.marginBottom = 2;
-            scene.style.color = new Color(1f, 1f, 1f, 0.7f);
+            scene.style.fontSize = 54; scene.style.unityFontStyleAndWeight = FontStyle.Bold;
+            scene.style.color = new Color(1f, 1f, 1f, 0.95f);
             scene.style.unityTextAlign = TextAnchor.MiddleCenter;
             var title = new Label { name = "title", pickingMode = PickingMode.Ignore };
-            title.style.fontSize = 54; title.style.unityFontStyleAndWeight = FontStyle.Bold;
             title.style.color = new Color(1f, 1f, 1f, 0.95f);
             title.style.unityTextAlign = TextAnchor.MiddleCenter;
             // Play, and beside it Fast Play: the same game without reloading scripts and scene (FastPlay).
@@ -122,14 +129,41 @@ namespace GlitchArt.Studio
             small.style.whiteSpace = WhiteSpace.Normal;
             small.style.color = new Color(1f, 1f, 1f, 0.7f);
             small.style.unityTextAlign = TextAnchor.MiddleCenter;
-            // The shade's own switch: unticked, this shade (not playing, or paused) stays away until the menu brings it back.
-            var show = new Toggle("Show this") { name = "show", tooltip = "Unticked, this stays away: Tools > Forge Toolkit > Game View Shade (or ... When Paused) brings it back." };
-            show.style.marginTop = 12;
+            // The shade's own switch, at the top right and there with the shade on or off: unticked, this shade (not
+            // playing, or paused) fades away and stays away; ticked, it comes back.
+            var show = new Toggle("Overlay") { name = "show", tooltip = "The shade over a game that is not running (one box for Not playing, one for Pausing; both kept per user). Also Tools > Forge Toolkit > Game View Shade." };
+            show.style.position = Position.Absolute; show.style.right = 8; show.style.top = 6;
+            show.style.paddingLeft = 8; show.style.paddingRight = 6; show.style.paddingTop = 2; show.style.paddingBottom = 2;
+            show.style.backgroundColor = new Color(0.06f, 0.06f, 0.07f, 0.6f);
+            show.style.borderTopLeftRadius = show.style.borderTopRightRadius = show.style.borderBottomLeftRadius = show.style.borderBottomRightRadius = 4;
             show.RegisterValueChangedCallback(e => { if (EditorApplication.isPlaying) PausedEnabled = e.newValue; else Enabled = e.newValue; });
-            var showLabel = show.Q<Label>(); if (showLabel != null) { showLabel.style.minWidth = 0; showLabel.style.color = new Color(1f, 1f, 1f, 0.8f); }
-            shade.Add(scene); shade.Add(title); shade.Add(buttons); shade.Add(small); shade.Add(show);
+            var showLabel = show.Q<Label>(); if (showLabel != null) { showLabel.style.minWidth = 0; showLabel.style.marginRight = 6; showLabel.style.color = new Color(1f, 1f, 1f, 0.8f); }
+            panel.Add(scene); panel.Add(title); panel.Add(buttons); panel.Add(small);
+            shade.Add(panel); shade.Add(show);
             root.Add(shade);
             return shade;
+        }
+
+        const int Fade = 220; // ms
+
+        // The shade faded in or out (and, out, taken away once faded, so its buttons take no click).
+        static void Show(VisualElement shade, bool on)
+        {
+            var panel = shade.Q<VisualElement>("panel");
+            shade.Q<Toggle>("show").SetValueWithoutNotify(on);
+            bool shown = panel.style.display != DisplayStyle.None && panel.style.opacity.value > 0.5f;
+            if (on == shown && panel.userData != null) return;
+            panel.userData = on;
+            if (on)
+            {
+                panel.style.display = DisplayStyle.Flex;
+                panel.schedule.Execute(() => { if (Equals(panel.userData, true)) panel.style.opacity = 1f; }).StartingIn(16); // after it is laid out, or there is no fade
+            }
+            else
+            {
+                panel.style.opacity = 0f;
+                panel.schedule.Execute(() => { if (Equals(panel.userData, false)) panel.style.display = DisplayStyle.None; }).StartingIn(Fade + 30);
+            }
         }
 
         static void Fill(VisualElement shade, State state)
@@ -141,11 +175,16 @@ namespace GlitchArt.Studio
             bool named = ToolkitSettings.Current.shadeShowsSceneName && !string.IsNullOrEmpty(sceneName);
             scene.style.display = named ? DisplayStyle.Flex : DisplayStyle.None;
             if (named) scene.text = sceneName;
-            shade.Q<Toggle>("show").SetValueWithoutNotify(true);
             string cmd = Application.platform == RuntimePlatform.OSXEditor ? "⌘" : "Ctrl+";
             // The same shade in every scene, an interface of its own (a HUD's preview) or not: it is seen through it.
-            shade.style.backgroundColor = new Color(0.06f, 0.06f, 0.07f, 0.72f);
-            shade.Q<Label>("title").text = paused ? "Paused" : "Not playing";
+            shade.Q<VisualElement>("panel").style.backgroundColor = new Color(0.06f, 0.06f, 0.07f, 0.72f);
+            // The scene's name is the large line and the game's state a small one under it; with no name shown, the
+            // state is the large line.
+            var title = shade.Q<Label>("title");
+            title.text = paused ? "Pausing" : "Not playing";
+            title.style.fontSize = named ? 20 : 54;
+            title.style.unityFontStyleAndWeight = named ? FontStyle.Normal : FontStyle.Bold;
+            title.style.color = new Color(1f, 1f, 1f, named ? 0.75f : 0.95f);
             // Unity's icons, as on its toolbar: its Play icon, and Fast Play's bolt drawn in the same grey.
             var play = shade.Q<Button>("button"); var fast = shade.Q<Button>("fast");
             play.text = paused ? " Resume" : " Play"; play.iconImage = EditorGUIUtility.IconContent("PlayButton").image as Texture2D;

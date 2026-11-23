@@ -18,7 +18,7 @@
 //     "assetStoreNaming": true,
 //     "publicPackages": ["io.glitchr.toolkit"],   packages a customer can get (free); a dependency on any other package
 //                                                 that is not in the release and not Unity's (com.unity.*) stops it
-//     "toolkit": "optional",                      the Glitch Art Toolkit, when a package uses it:
+//     "toolkit": "optional",                      the Forge Toolkit, when a package uses it:
 //                                                   optional  nothing more: what uses it switches itself on when the
 //                                                             customer has it (and ships as source for that)
 //                                                   bundled   the toolkit goes in the release too, raw
@@ -31,7 +31,7 @@
 // Each package keeps its own "publish" section (install root, GUID seed, DLL folders, its own exclusions...); the
 // profile adds to it. Output: Releases/<name>/ (the staged packages, the file, each obfuscated package's Mapping.txt).
 //
-//   Select the .release.json in the Project window > Assets > Glitch Art Studio > Build Release
+//   Select the .release.json in the Project window > Assets > Forge Toolkit > Build Release
 //   Unity -batchmode -quit -projectPath <project> -executeMethod PackagePublisher.BuildReleaseFromCommandLine
 //         -release <file> [-out <folder>]
 
@@ -74,7 +74,7 @@ public static partial class PackagePublisher
         public string[] keepAsSource = new string[0];
     }
 
-    const string ReleaseMenu = "Assets/Glitch Art Studio/Build Release";
+    const string ReleaseMenu = "Assets/Forge Toolkit/Build Release";
 
     [MenuItem(ReleaseMenu, false, 2010)]
     static void BuildSelectedRelease()

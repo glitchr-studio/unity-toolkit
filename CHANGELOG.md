@@ -2,10 +2,120 @@
 
 ## Unreleased
 
+- HUD kit: `HudBar.Bare()`, the bar without a frame of its own, its buttons as tall and of the same colours as a
+  row of `HudSwitches`, for a HUD whose other controls stand free on the same line.
+- HUD kit: `HudWheel`, the wheel (and two fingers on a trackpad) for a game HUD without Play. Out of Play the Game
+  view took the wheel for its own Scale before the game saw it, so a HUD's lists did not scroll and its plots did
+  not zoom while the whole page was scaled. A HUD that calls `HudWheel.Take(owner, handler)` is handed the wheel
+  first, at the game's pixels; when it uses it the Game view never sees it and its Scale stays. Embedded with the
+  hudkit feature.
+- Reset Scene Camera: a button in the main toolbar, after the game's volume, and Tools > Forge Toolkit > Reset
+  Scene Camera. The Scene view last used is put back to a plain view of everything drawn
+  (`SceneCamera.ResetView`), for when a zoom or a flight has left it where nothing is seen.
+- Scene camera: a zoom no longer throws the view away from the scene. A step out about a point far behind what is
+  seen (a sky drawn on a large box) moved the pivot that far again each time, until the view stood 1e14 units off
+  and showed nothing: a step now moves the pivot by at most twice the size it comes to, and the size stops at
+  `SceneCamera.LargestSize` (1e6).
+- The Scene and Orbital cameras: a double click always zooms. Over an object or a surface it flies in on it as
+  before; over nothing it now goes half as far in toward where the pointer is (`SceneCamera.ZoomToward`). Shift +
+  double click backs out by one step, twice as far, away from the pointer, where it framed the selection's parent
+  and could jump a long way (`ZoomOut` is still there for a script).
+- The keys pressed, shown on the screen (`KeysShown`): for a recording or a talk. With Tools > Forge Toolkit > Show
+  Pressed Keys on (off by default, kept per user), each key pressed in the editor is written with its modifiers
+  ("Shift + Cmd + P") in a dark tablet at the foot of the window it was pressed in, the Game view in Play
+  included, and fades after 1.6 s; keys pressed in a row stand side by side, six at most. A modifier alone and a
+  key held down (its repeats) are not written.
+- A game's own panel from its fields (`[Hud]`, `HudPanel`, in Runtime/Hud, namespace `Forge.Toolkit`). A field
+  marked `[Hud]` gets its row in the game's panel (UI Toolkit) as the Inspector gives it one, from what it already
+  says: a `[Range]` makes a slider (or `Min`/`Max` on the attribute), a bool a tick box, an enum a row of buttons
+  named by `[InspectorName]` or in words, a number with no reach a field to type in; the `[Tooltip]` is the row's
+  hint and the `[Header]` over it its section. A field without `[Hud]` is the Inspector's alone; a colour, a text
+  or an object gets no row. `HudPanel.Build` adds all the rows or one section's, so hand-made parts stand between;
+  `Refresh` shows the values again after a change elsewhere; `Readout` writes one value another way ("orbit in
+  12 s"); `HudClasses` names the project's own style classes. Decoupled as the `hud` feature: runtime files, whose
+  copy takes the plugin's namespace without its closing ".Editor" (`Decouple.NamespaceFor`, the same in
+  Tools~/embed_features.py); a master file may be in `Forge.Toolkit` or in `GlitchArt.Studio`. The rewiring of a
+  plugin's own code still looks for `GlitchArt.Studio` only.
+- Cameras in the Scene view (`SceneCameraView`). Each is drawn as a model in three dimensions pointing the way it
+  looks, its lens where the camera is: a reflex camera with a long lens and a petal hood (Editor/Models/
+  SceneCamera.obj, made by Tools~/make_camera_model.py), or a model of the project chosen in Project Settings > Forge
+  Toolkit, where its size on the screen is set too (small by default). Unity's flat camera icon is off while the
+  model is drawn. A selected camera's view is filled between its near and far planes: the two planes as faint blue
+  sheets, the four sides fainter still, the edges brighter; a dot at the middle of each plane is dragged to move it
+  (with undo), its distance written by it while the two dots are well apart on the screen. Tools > Forge Toolkit > Camera Models in the Scene and Camera Views Filled in the Scene turn the two
+  off (kept per user).
+- The Scene camera's zoom no longer logs "Screen position out of view frustum" in a view zoomed out over tens of
+  thousands of kilometres: the ray under the pointer is worked out from the view's angle and shape, not asked of the
+  camera, which refuses when its planes are that far apart (`SceneCamera.RayAt`).
+- The game's sound from the toolbar (`GameSound`): a Mute button and a Volume slider right of Play, Pause and Step
+  (Unity 6000.3 and newer; the volume kept per user), and a paused game is silent (Tools > Forge Toolkit > Silent
+  When Paused, on by default): Unity keeps a script's own sound going through a pause.
+- Fast Play's toolbar button no longer goes away for a moment at each Pause and Resume: Unity rebuilds its strip
+  there, and the same button is put back at once.
+- The Game view's shade reads the scene's name large and the state small under it ("Not playing", "Pausing").
+  Its box is at the top right of the Game view, named Overlay, and stays there with the shade off: unticked the
+  shade fades out, ticked it fades back in.
 - The Game view's shade covers a paused game too: "Paused", with Resume and Step where Not playing has Play and
   Fast Play. Each shade carries a "Show this" box: unticked, that shade stays away (Tools > Forge Toolkit > Game View
   Shade, or Game View Shade When Paused, brings it back; both kept per user). The open scene's name can stand over
   the title: Project Settings > Forge Toolkit > Scene's name on the shade (kept with the project, on by default).
+- The Welcome page's logo is Forge Toolkit's: a gear with a wrench and a screwdriver over the name (source in
+  Branding/Source~, made with make_logo.py).
+- The Optionals section is gone from the Welcome contract and every page (with its catalogue of plugins and its
+  Install buttons): which plugins carry which toolkit features is the Decouple window's.
+- A Welcome page is built in UI Toolkit (each IMGUI part in its own container, so the pages look as before), and
+  a part may be a UI Toolkit element: WelcomeSection(title, summary, element, openByDefault, opened), opened called
+  each time the part unfolds; PageBuilt() runs once the page is built. Forge MCP's window is such a page.
+- Decouple Plugins (Tools > Forge Toolkit > Decouple Plugins, and a button on the Welcome page): one button copies
+  the toolkit's features (welcome, layout, support) into any plugin of the project, under its namespace, so it ships
+  without the toolkit; the copies are kept up to date the same way. Each decoupled plugin carries
+  Editor/ForgeEmbedded.cs, constants (toolkit version, features, a stamp of the master files) by which the toolkit
+  recognises a plugin added to a project and says whether its copies are this toolkit's. The copier is C#
+  (Decouple); Tools~/embed_features.py writes the same bytes for CI, and PackagePublisher no longer needs Python.
+- Sandboxes: test one package at one version (git tag, working tree or built .unitypackage) in a fresh project of
+  its own, headless compile and EditMode tests, one by one; Tools > Forge Toolkit > Sandboxes, or
+  Sandbox.RunFromCommandLine.
+- The toolkit is named Forge Toolkit where users see it (its pages, Tools > Forge Toolkit, the Optionals row); its
+  identifiers stay (io.glitchr.toolkit, namespace GlitchArt.Studio).
+- Report a Problem can be copied into a plugin (embed_features "support"): a plugin then has its Support button
+  without the toolkit. A Welcome page opens the window of its own namespace first; the window's menu is in the
+  toolkit's Welcome file, so a copy adds none.
+- Glitch Art MCP is named Forge MCP (its menu is Window > Forge MCP): the toolkit's pages, tools and messages say
+  so; the older menu paths are still tried.
+- Plugin layouts: PluginLayout applies and saves a plugin's .wlt editor layout (waits for TextMesh Pro's importer);
+  the Studio layout uses it.
+- Embedded features: Tools~/embed_features.py copies welcome, layout (and, on request, support) into a plugin under
+  its namespace at build time, from a "glitchr" section of its package.json; PackagePublisher refuses to publish
+  stale copies. Supersedes copy_welcome.py.
+- Report a Problem takes a folder as a file to attach (a plugin's source can be one): it goes into the zip whole.
+- Report a Problem is a checklist addressed to support@glitchr.io (never a person's address): the files the plugin
+  says it needs, asked for one by one or attached without asking when the plugin knows them (SupportFiles,
+  "Label|extensions|why|path"); expected and what happened; the versions and the end of the Editor log, always;
+  one consent tick. The toolkit knows no file format: each plugin says its own.
+- A Welcome page's Links go to the package's own README.md, CHANGELOG.md and LICENSE.md when it gives no address;
+  a link with neither is not shown (no greyed buttons).
+- Report a Problem (Tools > Glitch Art Studio > Report a Problem, Editor/Support/SupportWindow.cs), generalised from
+  Flash Weaver's: for any Glitch Art plugin, a zip on the desktop (versions, expected and actual, the files added,
+  the end of the Editor log) and a mail to the plugin's author already written. Every Welcome page has a Support
+  button in Links where the toolkit is installed (found by convention: the plugins' copies need no toolkit).
+- The Welcome contract offers the Glitch Art Toolkit and Glitch Art MCP while they are missing: in Optionals (the section named
+  Glitch Art plugins before), a row each ("not installed") with an Install button that adds the package on the user's
+  click (the toolkit from WelcomeWindow.ToolkitGitUrl, Glitch Art MCP by McpLink.Get). Every plugin's copy of the
+  contract has it (copy_welcome.py).
+- Glitch Art MCP knows Fast Play: the tool fast_play (Editor/MCP, there where both the toolkit and the MCP package
+  are installed) starts the game with no reload of scripts or scene, so no disconnect. Only Fast Play is the
+  toolkit's: the generic play buttons (play, pause, step, stop, play status) are the MCP package's own.
+- capture_editor_window and editor_status (with its heartbeat file, at the same path) moved into the MCP package,
+  which hosts the generic tools; the toolkit keeps fast_play and runtime_compilation (it ships the Roslyn that needs).
+
+- The Welcome and Tutorial contract is copied into each plugin, so a plugin ships without the toolkit (the Asset
+  Store installs no dependency of one asset on another): Branding/Placeholders/copy_welcome.py (in the Glitch Art
+  Studio project) writes the Editor/Welcome folder (WelcomeWindow, TutorialWindow, McpLink, WelcomeSettings) into a
+  package under its own namespace, headed "generated: do not edit"; --check says whether a copy is the master's. The
+  folder is self-contained for it: WelcomeSettings reads the buttons' narrowest width from the project's settings file
+  (the toolkit's Project Settings page still edits it), and the plugin list finds a plugin's pages by convention (a
+  window under a class named WelcomeWindow or TutorialWindow that tells its PackageId), not by the toolkit's classes.
+
 - Glitch Art MCP is the MCP for Unity fork (io.glitchr.mcp; com.coplaydev.unity-mcp where the tagged fork is still in
   use), found by reflection: the toolkit works with it or without it. The toolkit's own small MCP server is removed.
   The Welcome pages' MCP pill shows this editor connected or not and its address's port; a click disconnects it, after

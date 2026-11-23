@@ -29,7 +29,7 @@ namespace GlitchArt.Studio
     }
 
     /// <summary>
-    /// The contract of a Glitch Art plugin's tutorial, beside its Welcome page (<see cref="WelcomeWindow"/>), so that
+    /// The contract of a Forge plugin's tutorial, beside its Welcome page (<see cref="WelcomeWindow"/>), so that
     /// every plugin teaches its first run the same way: numbered steps one under another, each ticked when done, the
     /// one to do now open with its text and its button, the ones after it greyed, and a line at the bottom saying
     /// what to do next. A plugin derives one class and gives only its steps:
@@ -82,7 +82,9 @@ namespace GlitchArt.Studio
         int looked = -1;
         Vector2 scroll;
         double polled;
-        GUIStyle heading, about, stepTitle, stepState, text, number, next;
+        // (Not kept through a reload of the scripts: Unity gives back empty styles in their place, not null, and
+        // they are then never made again: the text loses its size, weight and wrapping.)
+        [System.NonSerialized] GUIStyle heading, about, stepTitle, stepState, text, number, next;
 
         string Key(int i) => "GlitchArt.Tutorial." + PackageName + "." + i;
 

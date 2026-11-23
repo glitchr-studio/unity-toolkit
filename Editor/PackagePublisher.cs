@@ -1,7 +1,7 @@
 // PackagePublisher.cs
 //
 // Publishes a package of this project, as a UPM tarball or a .unitypackage, in one of three forms. Right-click the
-// package's folder in the Project window (or anything inside it) > Glitch Art Studio > Publish Package:
+// package's folder in the Project window (or anything inside it) > Forge Toolkit > Publish Package:
 //
 //   Raw                    the package as it is, sources and .meta files, without its tests
 //   Compiled               every assembly replaced by the DLL Unity compiled for it in this project (editor
@@ -102,7 +102,7 @@ public static partial class PackagePublisher
         public string from, to;
     }
 
-    const string Menu = "Assets/Glitch Art Studio/Publish Package/";
+    const string Menu = "Assets/Forge Toolkit/Publish Package/";
 
     [MenuItem(Menu + "Raw", false, 2000)] static void PublishRaw() => PublishSelected(Mode.Raw);
     [MenuItem(Menu + "Compiled", false, 2001)] static void PublishCompiled() => PublishSelected(Mode.Compiled);
@@ -160,6 +160,7 @@ public static partial class PackagePublisher
         string stage = Path.Combine(outDir, info.name);
         try
         {
+            if (!EmbeddedFeaturesCurrent(info)) return null;
             Config config = LoadConfig(source, configPath, info);
             if (config == null || !Stage(info, mode, config, stage, outDir, null)) return null;
 
@@ -176,6 +177,26 @@ public static partial class PackagePublisher
             Debug.LogError($"[Publish] {info.name} ({ModeName(mode)}) failed: {e.Message}");
             return null;
         }
+    }
+
+    /// <summary>THE TOOLKIT'S FEATURES ARE COPIED AT BUILD TIME. A package whose package.json has a "glitchr" section
+    /// ({ "namespace", "embed": ["welcome", "layout", ...] }) ships its own copies of those toolkit files; before it is
+    /// published they are brought up to date with this toolkit (Decouple.Embed; Tools~/embed_features.py for CI). When that changed a file the
+    /// DLLs Unity compiled are older than the copies, so nothing is published: compile, then publish again. True when
+    /// the package embeds nothing or its copies are current.</summary>
+    static bool EmbeddedFeaturesCurrent(PackageInfo info)
+    {
+        if (GlitchArt.Studio.Decouple.Read(info.resolvedPath) == null) return true;
+        try
+        {
+            var written = GlitchArt.Studio.Decouple.Embed(info.resolvedPath);
+            if (written.Count == 0) { Debug.Log($"[Publish] {info.name}: its toolkit copies are this toolkit's."); return true; }
+            AssetDatabase.Refresh();
+            Debug.LogError($"[Publish] {info.name}: the toolkit's features were copied again ({string.Join(", ", written)}). " +
+                           "Let Unity compile, then publish again.");
+        }
+        catch (Exception e) { Debug.LogError($"[Publish] {info.name}: decoupling failed: {e.Message}"); }
+        return false;
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 namespace GlitchArt.Studio
 {
     /// <summary>
-    /// The toolkit's view of Glitch Art MCP (io.glitchr.mcp, the MCP for Unity fork; com.coplaydev.unity-mcp in the
+    /// The toolkit's view of Forge MCP (io.glitchr.mcp, the MCP for Unity fork; com.coplaydev.unity-mcp in the
     /// projects still on the tagged fork), found by reflection so the toolkit works with it or without it: whether it
     /// is installed, whether this editor is connected, its address; this editor's connection started and stopped (the
     /// shared server that fronts every open editor is never stopped from here); its window; and, when it is missing,
@@ -64,13 +64,15 @@ namespace GlitchArt.Studio
             sought = true;
             foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
             {
-                if (a.GetName().Name != "MCPForUnity.Editor") continue;
-                locator = a.GetType("MCPForUnity.Editor.Services.MCPServiceLocator");
-                endpoints = a.GetType("MCPForUnity.Editor.Helpers.HttpEndpointUtility");
+                var n = a.GetName().Name;
+                if (n != "MCP.Editor" && n != "MCPForUnity.Editor") continue;
+                // Forge MCP's namespace first (ForgeMCP), then the one before it (MCPForUnity, upstream's and older forks').
+                locator = a.GetType("ForgeMCP.Editor.Services.MCPServiceLocator") ?? a.GetType("MCPForUnity.Editor.Services.MCPServiceLocator");
+                endpoints = a.GetType("ForgeMCP.Editor.Helpers.HttpEndpointUtility") ?? a.GetType("MCPForUnity.Editor.Helpers.HttpEndpointUtility");
             }
         }
 
-        /// <summary>The installed package, null when Glitch Art MCP is not in this project.</summary>
+        /// <summary>The installed package, null when Forge MCP is not in this project.</summary>
         public static PackageInfo Package => PackageInfo.GetAllRegisteredPackages().FirstOrDefault(p => Packages.Contains(p.name));
         public static bool Installed { get { Seek(); return locator != null; } }
 
@@ -124,20 +126,21 @@ namespace GlitchArt.Studio
         static void Call(object o, string method)
         {
             try { o.GetType().GetMethod(method, Type.EmptyTypes)?.Invoke(o, null); }
-            catch (Exception e) { Debug.LogWarning($"Glitch Art Toolkit: MCP {method} failed: {e.InnerException?.Message ?? e.Message}"); }
+            catch (Exception e) { Debug.LogWarning($"Forge Toolkit: MCP {method} failed: {e.InnerException?.Message ?? e.Message}"); }
         }
 
-        /// <summary>Glitch Art MCP's own window.</summary>
+        /// <summary>Forge MCP's own window.</summary>
         public static void OpenWindow()
         {
-            if (!EditorApplication.ExecuteMenuItem("Window/MCP for Unity/Toggle MCP Window")) Debug.LogWarning("Glitch Art Toolkit: Glitch Art MCP's window was not found.");
+            // Its menu under this fork's name, or under upstream's (an older copy, or MCP for Unity itself).
+            if (!EditorApplication.ExecuteMenuItem("Window/Forge MCP/Toggle MCP Window") && !EditorApplication.ExecuteMenuItem("Window/Forge MCP/Toggle MCP Window") && !EditorApplication.ExecuteMenuItem("Window/MCP for Unity/Toggle MCP Window")) Debug.LogWarning("Forge Toolkit: Forge MCP's window was not found.");
         }
 
         /// <summary>What Get does: link the local copy when there is one, else add the package from GitHub.</summary>
         public static string GetLabel => LocalClone != null ? "Link the local copy" : "Add from GitHub";
 
         /// <summary>
-        /// Gets Glitch Art MCP into this project: Packages/io.glitchr.mcp linked to a copy a project beside this one
+        /// Gets Forge MCP into this project: Packages/io.glitchr.mcp linked to a copy a project beside this one
         /// hosts (and git-ignored), else the package added from GitHub.
         /// </summary>
         public static void Get()
@@ -154,7 +157,7 @@ namespace GlitchArt.Studio
                 try
                 {
                     var gi = Path.GetFullPath(".gitignore");
-                    if (File.Exists(gi) && !File.ReadAllText(gi).Contains(ignore)) File.AppendAllText(gi, $"\n# Glitch Art MCP, linked from the project that hosts it\n{ignore}\n");
+                    if (File.Exists(gi) && !File.ReadAllText(gi).Contains(ignore)) File.AppendAllText(gi, $"\n# Forge MCP, linked from the project that hosts it\n{ignore}\n");
                 }
                 catch (Exception) { }
                 UnityEditor.PackageManager.Client.Resolve();

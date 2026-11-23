@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace GlitchArt.Studio
@@ -21,22 +22,29 @@ namespace GlitchArt.Studio
 
     /// <summary>
     /// A folding part of a Welcome page: a bar with its name and, on the right, what it holds (read at a glance when
-    /// folded), and what is drawn under it when open.
+    /// folded), and under it when open what it draws (IMGUI) or the element it gives (UI Toolkit, made once, when the
+    /// page is). Opened: called each time the part is unfolded (bring what it shows up to date).
     /// </summary>
     public sealed class WelcomeSection
     {
         public readonly string Title;
         public readonly Func<string> Summary;
         public readonly Action Draw;
+        public readonly Func<VisualElement> Element;
+        public readonly Action Opened;
         public readonly bool OpenByDefault;
         public WelcomeSection(string title, Func<string> summary, Action draw, bool openByDefault = false)
         {
             Title = title; Summary = summary; Draw = draw; OpenByDefault = openByDefault;
         }
+        public WelcomeSection(string title, Func<string> summary, Func<VisualElement> element, bool openByDefault = false, Action opened = null)
+        {
+            Title = title; Summary = summary; Element = element; OpenByDefault = openByDefault; Opened = opened;
+        }
     }
 
     /// <summary>
-    /// The contract of a Glitch Art plugin's Welcome page, so that every plugin's looks and behaves the same: the logo
+    /// The contract of a Forge plugin's Welcome page, so that every plugin's looks and behaves the same: the logo
     /// in a card with a line about the plugin and its version, a grid of buttons ("Open a window"), then parts that
     /// fold, and whether the page shows when the editor starts. A plugin derives one class and gives only what is its
     /// own: its package's name (the version, the links and where it is installed from are read from the package), its
@@ -193,109 +201,54 @@ namespace GlitchArt.Studio
             return "unknown";
         }
 
-        /// <summary>A Glitch Art plugin the toolkit knows of: its packages' names, how to get it when it is missing.</summary>
-        sealed class Plugin
-        {
-            public string Name; public string[] Packages; public string Store; public bool Mcp;
-        }
-
-        static readonly Plugin[] Catalogue =
-        {
-            new() { Name = "Glitch Art MCP", Packages = McpLink.Packages, Mcp = true },
-            new() { Name = "Flash Weaver", Packages = new[] { "io.glitchr.flashweaver" }, Store = "https://assetstore.unity.com/packages/slug/385074" },
-            new() { Name = "Tile Weaver", Packages = new[] { "io.glitchr.tileweaver" } },
-            new() { Name = "Sim Weaver", Packages = new[] { "io.glitchr.simweaver" } },
-            new() { Name = "Forge Store", Packages = new[] { "io.glitchr.store" } },
-            new() { Name = "Forge Seal", Packages = new[] { "io.glitchr.licensing" } },
-        };
-
         /// <summary>The package a Welcome page is for (the plugin's own page is found by it).</summary>
         public string PackageId => PackageName;
 
-        static System.Collections.Generic.Dictionary<string, Type> pages;
+        /// <summary>
+        /// The files a report of a problem with this plugin needs, asked for one by one by the toolkit's Report a
+        /// Problem (read by name, so a plugin's copy of this contract needs no toolkit). Each is
+        /// "Label|extensions, comma separated|why it is needed|path"; a label ending in * is one the report should not go
+        /// without, and the path (optional) is the file itself when the plugin knows it, attached without asking. A
+        /// scene by default.
+        /// </summary>
+        public virtual string[] SupportFiles => new[] { "Scene*|unity|The scene where it happens: the problem can then be seen on our side." };
 
-        /// <summary>Every plugin's Welcome page in this project, by its package's name.</summary>
-        static System.Collections.Generic.Dictionary<string, Type> Pages()
-        {
-            if (pages != null) return pages;
-            pages = new System.Collections.Generic.Dictionary<string, Type>();
-            // A plugin's tutorial first, its Welcome page over it: Open shows the Welcome page, else the tutorial.
-            foreach (var t in TypeCache.GetTypesDerivedFrom<TutorialWindow>())
-            {
-                if (t.IsAbstract) continue;
-                var page = (TutorialWindow)CreateInstance(t);
-                try { if (!string.IsNullOrEmpty(page.PackageId)) pages[page.PackageId] = t; }
-                finally { DestroyImmediate(page); }
-            }
-            foreach (var t in TypeCache.GetTypesDerivedFrom<WelcomeWindow>())
-            {
-                if (t.IsAbstract) continue;
-                var page = (WelcomeWindow)CreateInstance(t);
-                try { if (!string.IsNullOrEmpty(page.PackageId)) pages[page.PackageId] = t; }
-                finally { DestroyImmediate(page); }
-            }
-            return pages;
-        }
+        static System.Reflection.MethodInfo supportPage;
+        static bool supportSought;
 
         /// <summary>
-        /// The Glitch Art plugins installed in this project, each with its version and a button to its own Welcome page
-        /// (or its tutorial, or Glitch Art MCP's window). Plugins not installed are not listed: some are paid, and Glitch
-        /// Art MCP is offered by the page's MCP pill. Any other io.glitchr package installed is listed too.
+        /// The Report a Problem window, found by convention (this contract is copied into plugins and names no type
+        /// of the toolkit): a window named SupportWindow with a public static Open(string package). The one in this
+        /// contract's own namespace first (a plugin's own copy), else any (the toolkit's). Null when there is none.
         /// </summary>
-        protected WelcomeSection PackagesSection()
+        static System.Reflection.MethodInfo SupportPage()
         {
-            var installed = PackageInfo.GetAllRegisteredPackages().ToDictionary(p => p.name);
-            int count = Catalogue.Count(c => c.Packages.Any(installed.ContainsKey));
-            return new WelcomeSection("Glitch Art plugins", () => $"{count} installed", () =>
+            if (supportSought) return supportPage;
+            supportSought = true;
+            foreach (var t in TypeCache.GetTypesDerivedFrom<EditorWindow>())
             {
-                var listed = new System.Collections.Generic.HashSet<string> { PackageName, "io.glitchr.studio" };
-                foreach (var c in Catalogue)
-                {
-                    var p = c.Packages.Select(n => installed.TryGetValue(n, out var i) ? i : null).FirstOrDefault(i => i != null);
-                    foreach (var n in c.Packages) listed.Add(n);
-                    if (p == null) continue;   // listed once installed (some are paid; Glitch Art MCP is offered by its pill)
-                    PluginRow(c.Name, p, () =>
-                    {
-                        if (p != null)
-                        {
-                            if (c.Mcp) { if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(64f))) McpLink.OpenWindow(); }
-                            else if (Pages().TryGetValue(p.name, out var page)) { if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(64f))) GetWindow(page).Show(); }
-                        }
-                    });
-                }
-                foreach (var p in installed.Values.Where(p => p.name.StartsWith("io.glitchr.") && !listed.Contains(p.name)).OrderBy(p => p.displayName))
-                    PluginRow(string.IsNullOrEmpty(p.displayName) ? p.name : p.displayName, p, () =>
-                    {
-                        if (Pages().TryGetValue(p.name, out var page) && GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(64f))) GetWindow(page).Show();
-                    });
-            }, false);
-        }
-
-        void PluginRow(string name, PackageInfo p, Action button)
-        {
-            using (new GUILayout.HorizontalScope())
-            {
-                GUILayout.Space(Indent);
-                GUILayout.Label(new GUIContent(name, p?.name), GUILayout.MinWidth(110f));
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(p != null ? $"{p.version} · {Source(p)}" : "not installed", EditorStyles.miniLabel);
-                GUILayout.Space(4f);
-                // Always as wide, with or without a button: the versions stay in one column.
-                using (new GUILayout.HorizontalScope(GUILayout.Width(64f))) button();
-                GUILayout.Space(6f);
+                if (t.Name != "SupportWindow") continue;
+                var open = t.GetMethod("Open", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(string) }, null);
+                if (open == null) continue;
+                if (t.Namespace == typeof(WelcomeWindow).Namespace) { supportPage = open; break; }
+                supportPage ??= open;
             }
+            return supportPage;
         }
 
-        /// <summary>The package's links: documentation, changelog, licence, the author's site.</summary>
+        /// <summary>The package's links: documentation, changelog, licence, the author's site; Support with the toolkit.</summary>
         protected WelcomeSection LinksSection() => new("Links", () => "", () =>
         {
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.Space(Indent);
-                Link("Documentation", Package?.documentationUrl);
-                Link("Changelog", Package?.changelogUrl);
-                Link("Licence", Package?.licensesUrl);
-                Link(Package?.author?.url?.Replace("https://", "") ?? "Website", Package?.author?.url);
+                // Each goes to its address, else to the package's own file; one with neither is not shown.
+                PageLink("Documentation", Package?.documentationUrl, "README.md");
+                PageLink("Changelog", Package?.changelogUrl, "CHANGELOG.md");
+                PageLink("Licence", Package?.licensesUrl, "LICENSE.md");
+                var support = SupportPage();
+                if (support != null && GUILayout.Button(new GUIContent("Support", "Report a problem: a zip with the versions, your files and the log, and a mail already written"), EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+                    support.Invoke(null, new object[] { PackageName });
                 GUILayout.FlexibleSpace();
             }
         }, false);
@@ -327,20 +280,39 @@ namespace GlitchArt.Studio
             }
         }
 
-        /// <summary>A name in bold with a wrapped line under it: a feature and what it does.</summary>
+        /// <summary>
+        /// A feature and what it does, as a row of a table: its name in bold in a first column, a short line beside it
+        /// (dimmer, wrapped), a hairline under it. Keep the line short: one phrase reads at a glance, a paragraph does not.
+        /// </summary>
         protected void Item(string name, string about)
         {
+            GUILayout.Space(3f);
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.Space(Indent);
-                using (new GUILayout.VerticalScope())
-                {
-                    GUILayout.Label(name, bold);
-                    GUILayout.Label(about, wrapped);
-                }
+                GUILayout.Label(name, bold, GUILayout.Width(ItemNameWidth));
+                // As wide as the page leaves it, and no wider: a wrapped label asks for its text's whole length on one
+                // line, and the page would scroll sideways instead of wrapping it.
+                GUILayout.Label(about, dim, GUILayout.Width(Mathf.Max(60f, EditorGUIUtility.currentViewWidth - Indent - ItemNameWidth - 36f)));
                 GUILayout.Space(6f);
             }
             GUILayout.Space(3f);
+            var line = GUILayoutUtility.GetRect(1f, 1f, GUILayout.ExpandWidth(true));
+            line.xMin += Indent; line.xMax -= 6f;
+            EditorGUI.DrawRect(line, new Color(0.5f, 0.5f, 0.5f, 0.22f));
+        }
+
+        /// <summary>The width of the names' column in a list of <see cref="Item"/> rows.</summary>
+        protected virtual float ItemNameWidth => 92f;
+
+        /// <summary>A small button to a page of the package: its address when the package gives one, else its own file (shown in the Project window and opened); nothing with neither.</summary>
+        void PageLink(string label, string url, string file)
+        {
+            if (!string.IsNullOrEmpty(url)) { Link(label, url); return; }
+            string path = Package != null ? $"{Package.assetPath}/{file}" : null;
+            var asset = path != null ? AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(path) : null;
+            if (asset == null) return;
+            if (GUILayout.Button(new GUIContent(label, path), EditorStyles.miniButton, GUILayout.ExpandWidth(false))) { EditorGUIUtility.PingObject(asset); AssetDatabase.OpenAsset(asset); }
         }
 
         /// <summary>A small button that opens a page; greyed without one.</summary>
@@ -356,7 +328,9 @@ namespace GlitchArt.Studio
         Texture2D logo;
         bool logoSought, logoForPro;
         float logoAspect = 1f;
-        GUIStyle wrapped, bold, centred, pill, sectionTitle, summaryStyle, buttonTitle, buttonAbout, bigName;
+        // Not serialized: Unity keeps a window's fields over a script reload, and a style added since came back as an
+        // empty GUIStyle (not null, no wrapping), so the page never made it.
+        [NonSerialized] GUIStyle wrapped, dim, bold, centred, pill, sectionTitle, summaryStyle, buttonTitle, buttonAbout, bigName;
         WelcomeSection[] sections;
         WelcomeButton[] buttons;
 
@@ -396,6 +370,8 @@ namespace GlitchArt.Studio
         {
             if (wrapped != null) return;
             wrapped = new GUIStyle(EditorStyles.label) { wordWrap = true, richText = true };
+            dim = new GUIStyle(wrapped);
+            var ink = dim.normal.textColor; ink.a = 0.72f; dim.normal.textColor = ink;
             bold = new GUIStyle(EditorStyles.boldLabel) { wordWrap = true };
             centred = new GUIStyle(EditorStyles.label) { wordWrap = true, alignment = TextAnchor.UpperCenter, fontSize = 13 };
             // White text in every state: it stays readable on the pills' bright hover colours.
@@ -408,27 +384,86 @@ namespace GlitchArt.Studio
             bigName = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 24 };
         }
 
-        void OnGUI()
+        // The page is built once, in UI Toolkit: one scroll, and in it the card and the buttons, then each part's bar
+        // and what it holds - IMGUI drawn in its own container, or the element a part gives - then the start-up box.
+        // So a part may be either, and the IMGUI pages look as they did when the page was one OnGUI.
+        ScrollView page;
+        readonly List<(WelcomeSection part, VisualElement bar, VisualElement body)> parts = new();
+
+        /// <summary>Called once the page is built: a page adds its style sheets, or starts what it shows, here.</summary>
+        protected virtual void PageBuilt() { }
+
+        /// <summary>Builds the page (Unity calls it when the window opens and after a reload).</summary>
+        protected void CreateGUI()
+        {
+            sections = Sections.Where(s => s != null).ToArray();
+            buttons = Buttons.ToArray();
+            parts.Clear();
+            rootVisualElement.Clear();
+            page = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            page.style.flexGrow = 1f;
+            rootVisualElement.Add(page);
+            var head = Imgui(() => { Header(); ButtonGrid(); });
+            // The pills light up under the pointer.
+            head.RegisterCallback<PointerMoveEvent>(_ => head.MarkDirtyRepaint());
+            head.RegisterCallback<PointerLeaveEvent>(_ => head.MarkDirtyRepaint());
+            page.Add(head);
+            foreach (var s in sections)
+            {
+                VisualElement body = null;
+                if (s.Element != null)
+                {
+                    try { body = s.Element(); }
+                    catch (Exception ex) { Debug.LogException(ex); }
+                    if (body != null) { body.style.paddingTop = 4f; body.style.paddingBottom = 6f; }
+                }
+                else if (s.Draw != null) body = Imgui(() => { s.Draw(); GUILayout.Space(4f); });
+                IMGUIContainer bar = null;
+                bar = Imgui(() => Bar(s, bar));
+                page.Add(bar);
+                if (body != null) page.Add(body);
+                parts.Add((s, bar, body));
+                Show(s, IsOpen(s), opening: IsOpen(s));
+            }
+            page.Add(Imgui(() =>
+            {
+                GUILayout.Space(8f);
+                string key = Prefix(PackageName) + "AtStartup";
+                bool atStart = EditorPrefs.GetBool(key, false);
+                bool now = EditorGUILayout.ToggleLeft("Show this page when the editor starts", atStart);
+                if (now != atStart) EditorPrefs.SetBool(key, now);
+                GUILayout.Space(6f);
+            }));
+            // Where the page was scrolled to, kept over a reload.
+            var at = scroll;
+            page.schedule.Execute(() => page.scrollOffset = at);
+            page.verticalScroller.valueChanged += v => scroll.y = v;
+            PageBuilt();
+        }
+
+        IMGUIContainer Imgui(Action draw) => new IMGUIContainer(() =>
         {
             var e = Event.current;
-            if (e.type == EventType.MouseMove) Repaint();
             if (e.rawType == EventType.MouseDown && e.button == 0) pressed = true;
             else if (e.rawType == EventType.MouseUp) { pressed = false; Repaint(); }
             Styles();
-            sections ??= Sections.Where(s => s != null).ToArray();
-            buttons ??= Buttons.ToArray();
-            scroll = EditorGUILayout.BeginScrollView(scroll);
-            Header();
-            ButtonGrid();
-            foreach (var s in sections)
-                if (Bar(s)) { s.Draw?.Invoke(); GUILayout.Space(4f); }
-            GUILayout.Space(8f);
-            string key = Prefix(PackageName) + "AtStartup";
-            bool atStart = EditorPrefs.GetBool(key, false);
-            bool now = EditorGUILayout.ToggleLeft("Show this page when the editor starts", atStart);
-            if (now != atStart) EditorPrefs.SetBool(key, now);
-            GUILayout.Space(6f);
-            EditorGUILayout.EndScrollView();
+            draw();
+        });
+
+        bool IsOpen(WelcomeSection s) => EditorPrefs.GetBool(Prefix(PackageName) + "Open." + s.Title, s.OpenByDefault);
+
+        void Show(WelcomeSection s, bool open, bool opening)
+        {
+            foreach (var p in parts)
+            {
+                if (p.part != s) continue;
+                if (p.body != null) p.body.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+                if (open && opening)
+                {
+                    try { s.Opened?.Invoke(); }
+                    catch (Exception ex) { Debug.LogException(ex); }
+                }
+            }
         }
 
         // A pill: a rectangle with round ends (or only some corners round: top-left, top-right, bottom-right, bottom-left).
@@ -481,10 +516,10 @@ namespace GlitchArt.Studio
                 // The version, in a pill: which build this is, at a glance. Beside it the editor's MCP server: a click
                 // starts or stops it, the arrow opens its page.
                 var text = new GUIContent($"Version {Version} · {Source(Package)}");
-                // Glitch Art MCP (io.glitchr.mcp), when installed: this editor's connection, on or off; when not, a way to get it.
+                // Forge MCP (io.glitchr.mcp), when installed: this editor's connection, on or off; when not, a way to get it.
                 bool installed = McpLink.Installed, serving = installed && McpLink.Running;
                 var mcp = !installed
-                    ? new GUIContent("MCP · Get", $"Glitch Art MCP is not in this project: {McpLink.GetLabel.ToLowerInvariant()}")
+                    ? new GUIContent("MCP · Get", $"Forge MCP is not in this project: {McpLink.GetLabel.ToLowerInvariant()}")
                     : new GUIContent(serving ? $"MCP ● :{McpLink.Port}" : "MCP ○ off",
                         serving ? $"This editor is connected to AI tools at {McpLink.Url}. Click to disconnect it (you are asked first)." : "This editor is not connected to the MCP server. Click to connect it.");
                 const float gap = 6f, arrow = 22f;
@@ -512,9 +547,10 @@ namespace GlitchArt.Studio
                 {
                     EditorPrefs.SetBool(Prefix(PackageName) + "Open." + BuildTitle, true);
                     revealBuild = true;
+                    Repaint();
                 }
                 if (GUI.Button(chip, mcp, pill)) { if (installed) McpLink.Toggle(); else McpLink.Get(); }
-                if (GUI.Button(open, new GUIContent("›", installed ? "Glitch Art MCP's window: its server, the clients, the tools" : "Glitch Art MCP: what it is"), pill))
+                if (GUI.Button(open, new GUIContent("›", installed ? "Forge MCP's window: its server, the clients, the tools" : "Forge MCP: what it is"), pill))
                 {
                     if (installed) McpLink.OpenWindow(); else Application.OpenURL("https://github.com/meiyasan/unity-mcp");
                 }
@@ -523,7 +559,7 @@ namespace GlitchArt.Studio
         }
 
         // The buttons, two a row; one a row only when half the card is narrower than the project's setting (Project
-        // Settings > Glitch Art Toolkit, 100 points by default). A title or a line under it too
+        // Settings > Forge Toolkit, 100 points by default). A title or a line under it too
         // long for its button goes on two lines, every button of the grid then as tall as the tallest needs.
         void ButtonGrid()
         {
@@ -532,7 +568,7 @@ namespace GlitchArt.Studio
             {
                 GUILayout.Label("Open a window", EditorStyles.boldLabel);
                 float card = EditorGUIUtility.currentViewWidth - 34f;
-                int perRow = (card - 4f) / 2f >= ToolkitSettings.Current.welcomeButtonMinWidth ? 2 : 1;
+                int perRow = (card - 4f) / 2f >= WelcomeSettings.ButtonMinWidth ? 2 : 1;
                 float inner = (card - (perRow - 1) * 4f) / perRow - 8f;
                 float widestTitle = 0f, widestAbout = 0f;
                 foreach (var b in buttons)
@@ -564,7 +600,7 @@ namespace GlitchArt.Studio
 
         // A bar the width of the window: an arrow, the part's name, and on the right what it holds. A click anywhere
         // on it folds or unfolds; the state is kept.
-        bool Bar(WelcomeSection s)
+        void Bar(WelcomeSection s, VisualElement host)
         {
             string key = Prefix(PackageName) + "Open." + s.Title;
             bool open = EditorPrefs.GetBool(key, s.OpenByDefault);
@@ -583,15 +619,15 @@ namespace GlitchArt.Studio
             {
                 open = !open;
                 EditorPrefs.SetBool(key, open);
+                Show(s, open, opening: open);
             }
             if (revealBuild && s.Title == BuildTitle && Event.current.type == EventType.Repaint)
             {
                 revealBuild = false;
-                scroll.y = Mathf.Max(0f, bar.y - 8f);
-                Repaint();
+                Show(s, true, opening: true);
+                page?.schedule.Execute(() => page.ScrollTo(host));
             }
             if (open) GUILayout.Space(4f);
-            return open;
         }
     }
 }

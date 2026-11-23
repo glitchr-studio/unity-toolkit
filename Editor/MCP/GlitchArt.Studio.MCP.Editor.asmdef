@@ -2,7 +2,9 @@
     "name": "GlitchArt.Studio.MCP.Editor",
     "rootNamespace": "",
     "references": [
-        "MCPForUnity.Editor"
+        "MCP.Editor",
+        "MCPForUnity.Editor",
+        "GlitchArt.Studio.Editor"
     ],
     "includePlatforms": [
         "Editor"

@@ -1,0 +1,21 @@
+{
+ "first": "Forge",
+ "second": "Toolkit",
+ "join": false,
+ "tagline": "The editor tools every Forge plugin shares",
+ "icon": "gear_tools.png",
+ "gradient": [
+  "#ffd23f",
+  "#ff7a1a",
+  "#e0301e"
+ ],
+ "background": [
+  "#5a5e66",
+  "#1c1e22"
+ ],
+ "file": "Forge Toolkit",
+ "logoScale": 1.0,
+ "twoLines": false,
+ "iconTagline": false,
+ "iconTwoLines": true
+}

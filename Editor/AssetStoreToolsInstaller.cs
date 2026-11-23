@@ -53,18 +53,18 @@ static class AssetStoreToolsInstaller
         if (cached != null)
         {
             EditorUserSettings.SetConfigValue(CheckedKey, "1");
-            Debug.Log("[Glitch Art Studio] Adding the Asset Store Publishing Tools from the Asset Store's copy (" + cached + ").");
+            Debug.Log("[Forge Toolkit] Adding the Asset Store Publishing Tools from the Asset Store's copy (" + cached + ").");
             AssetDatabase.ImportPackage(cached, false);
             return;
         }
 #if UNITY_6000_5_OR_NEWER
         if (SessionState.GetBool(CheckedKey, false)) return;
         SessionState.SetBool(CheckedKey, true);
-        Debug.Log("[Glitch Art Studio] The Asset Store Publishing Tools are not added: download them once in Package Manager > " +
+        Debug.Log("[Forge Toolkit] The Asset Store Publishing Tools are not added: download them once in Package Manager > " +
                   "My Assets > Asset Store Publishing Tools (12.0.0, the last release on GitHub, does not compile on Unity 6000.5).");
 #else
         EditorUserSettings.SetConfigValue(CheckedKey, "1");
-        Debug.Log("[Glitch Art Studio] Adding the Asset Store Publishing Tools (" + Package + " 12.0.0, from GitHub; newer ones " +
+        Debug.Log("[Forge Toolkit] Adding the Asset Store Publishing Tools (" + Package + " 12.0.0, from GitHub; newer ones " +
                   "come from Package Manager > My Assets).");
         s_Request = Client.Add(GitUrl);
         EditorApplication.update += Watch;
@@ -95,7 +95,7 @@ static class AssetStoreToolsInstaller
         if (s_Request.Status == StatusCode.Failure)
         {
             EditorUserSettings.SetConfigValue(CheckedKey, "");
-            Debug.LogWarning("[Glitch Art Studio] The Asset Store Publishing Tools were not added (tried again at the next " +
+            Debug.LogWarning("[Forge Toolkit] The Asset Store Publishing Tools were not added (tried again at the next " +
                              "load): " + s_Request.Error?.message);
         }
         s_Request = null;

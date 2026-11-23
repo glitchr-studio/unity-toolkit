@@ -6,7 +6,7 @@
 // every method Unity may call by name (On*, Awake, Start, Update...: renamed, editor windows opened blank). Strings
 // are not hidden: Obfuscar's decryptor referenced the tool's own runtime and Unity refused the DLL.
 //
-//   Tools > Glitch Art Studio > Obfuscate Assembly...   pick a .dll; the obfuscated copy and its rename map
+//   Tools > Forge Toolkit > Obfuscate Assembly...   pick a .dll; the obfuscated copy and its rename map
 //                                                       (Mapping.txt: reads obfuscated stack traces, never ship it)
 //                                                       go to <project>/Obfuscated/.
 //   Obfuscator.Run(dlls, outDir)                        the same from a build or export script; false (and the
@@ -33,7 +33,7 @@ public static class Obfuscator
     // helpers keeping their names is the price.
     static readonly string[] MessagePatterns = { @"^On[A-Z]\w*$", @"^(Awake|Start|Update|LateUpdate|FixedUpdate|Reset|CreateGUI|ShowButton|OnGUI)$" };
 
-    [MenuItem("Tools/Glitch Art Studio/Obfuscate Assembly...", false, 40)]
+    [MenuItem("Tools/Forge Toolkit/Obfuscate Assembly...", false, 40)]
     static void ObfuscateMenu()
     {
         string dll = EditorUtility.OpenFilePanel("Obfuscate Assembly", "Library/ScriptAssemblies", "dll");

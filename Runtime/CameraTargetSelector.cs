@@ -8,7 +8,7 @@
 // Only a click picks (pressed and released within a few pixels), so a drag stays the Orbit Camera's. A click on
 // nothing deselects: the orbit keeps turning round where it was, the normal camera stops following. The object
 // clicked is the one with a collider under the pointer (3D first, then 2D); its Rigidbody's object when it has one.
-// The preferred camera is the one enabled when both are set. Add it to any object (Add Component > Glitch Art
+// The preferred camera is the one enabled when both are set. Add it to any object (Add Component > Forge
 // Studio > Camera Target Selector); on a camera's own object it fills itself in.
 
 using UnityEngine;
@@ -16,7 +16,7 @@ using UnityEngine.Events;
 
 namespace GlitchArt.Studio
 {
-    [AddComponentMenu("Glitch Art Studio/Camera Target Selector")]
+    [AddComponentMenu("Forge Toolkit/Camera Target Selector")]
     public sealed class CameraTargetSelector : MonoBehaviour
     {
         public enum CameraMode { Orbit, Normal }

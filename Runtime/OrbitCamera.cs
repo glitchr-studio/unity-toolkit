@@ -17,7 +17,7 @@ namespace GlitchArt.Studio
 {
     [ExecuteAlways]
     [RequireComponent(typeof(Camera))]
-    [AddComponentMenu("Glitch Art Studio/Orbit Camera")]
+    [AddComponentMenu("Forge Toolkit/Orbit Camera")]
     public sealed class OrbitCamera : MonoBehaviour
     {
         [Tooltip("What the camera turns round. Empty: the point it looks at, Distance ahead.")]
@@ -62,8 +62,7 @@ namespace GlitchArt.Studio
         /// <summary>Turns the view as a drag of so many pixels does.</summary>
         public void Turn(Vector2 pixels)
         {
-            yaw += pixels.x * turnSpeed;
-            pitch = Mathf.Clamp(pitch - pixels.y * turnSpeed, -pitchLimit, pitchLimit);
+            OrbitView.Turn(ref yaw, ref pitch, pixels, turnSpeed, pitchLimit);
             Apply();
         }
 
@@ -82,8 +81,7 @@ namespace GlitchArt.Studio
         public void Zoom(float notches)
         {
             float before = distance;
-            distance = Mathf.Clamp(distance * Mathf.Pow(1f - zoomSpeed, notches),
-                                   Mathf.Max(0.01f, distanceLimits.x), Mathf.Max(distanceLimits.x, distanceLimits.y));
+            distance = OrbitView.Zoom(distance, notches, Mathf.Max(0.01f, distanceLimits.x), Mathf.Max(distanceLimits.x, distanceLimits.y), zoomSpeed);
             // An orthographic view does not shrink with distance: its size follows the same factor.
             if (Cam.orthographic) Cam.orthographicSize = Mathf.Max(0.01f, Cam.orthographicSize * distance / before);
             Apply();
@@ -92,8 +90,7 @@ namespace GlitchArt.Studio
         /// <summary>Puts the camera where its angles and distance say, looking at the point it turns round.</summary>
         public void Apply()
         {
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            transform.SetPositionAndRotation(Pivot - rotation * Vector3.forward * distance, rotation);
+            transform.SetPositionAndRotation(OrbitView.Position(Pivot, yaw, pitch, distance), OrbitView.Rotation(yaw, pitch));
         }
 
         void Reset()

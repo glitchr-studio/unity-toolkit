@@ -25,7 +25,7 @@ static class ProBuilderFor3D
         EditorUserSettings.SetConfigValue(CheckedKey, "1");
         if (EditorSettings.defaultBehaviorMode != EditorBehaviorMode.Mode3D) return;
         if (File.ReadAllText("Packages/manifest.json").Contains("\"" + Package + "\"")) return;
-        Debug.Log("[Glitch Art Studio] A 3D project: adding ProBuilder (" + Package + ").");
+        Debug.Log("[Forge Toolkit] A 3D project: adding ProBuilder (" + Package + ").");
         Client.Add(Package);
     }
 }

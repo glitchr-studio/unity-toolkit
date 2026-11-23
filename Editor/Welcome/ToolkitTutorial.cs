@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace GlitchArt.Studio
 {
-    /// <summary>The toolkit's own tutorial (<see cref="TutorialWindow"/>): the Scene camera, in four steps. Tools ▸ Glitch Art Studio ▸ Tutorial.</summary>
+    /// <summary>The toolkit's own tutorial (<see cref="TutorialWindow"/>): the Scene camera, in four steps. Tools ▸ Forge Toolkit ▸ Tutorial.</summary>
     public sealed class ToolkitTutorial : TutorialWindow
     {
         protected override string PackageName => "io.glitchr.toolkit";
-        protected override string ProductName => "Glitch Art Toolkit";
+        protected override string ProductName => "Forge Toolkit";
         protected override string About => "The Scene camera, in four steps.";
 
-        [MenuItem("Tools/Glitch Art Studio/Tutorial", false, -49)]
+        [MenuItem("Tools/Forge Toolkit/Tutorial", false, -49)]
         public static void Open() => Open<ToolkitTutorial>();
 
         protected override IEnumerable<TutorialStep> Steps => new[]

@@ -52,6 +52,7 @@ namespace GlitchArt.Studio
             if (Held && !EditorApplication.isPlayingOrWillChangePlaymode) Restore();
 #if UNITY_6000_3_OR_NEWER
             EditorApplication.update += KeepStyled;
+            EditorApplication.pauseStateChanged += _ => { StyleAsPlayButtons(); EditorApplication.delayCall += StyleAsPlayButtons; };
 #endif
         }
 
@@ -161,17 +162,20 @@ namespace GlitchArt.Studio
 
         static StyleSheet sheet;
         static double nextStyleCheck;
+        static VisualElement kept; // the button now in Unity's strip
 
         const string ButtonName = "glitch-art-fast-play", StripElement = "unity-editor-toolbar__button-strip-element";
 
-        static VisualElement Root(Overlay overlay) =>
+        internal static VisualElement Root(Overlay overlay) =>
             overlay == null ? null : typeof(Overlay).GetProperty("rootVisualElement", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(overlay) as VisualElement;
 
         // The button belongs right of Play, inside Unity's strip of Play, Pause and Step, and a toolbar element can only
         // sit beside that strip: the button Unity builds for this element is moved into the strip, second, where the
         // strip's own rules draw it as they draw Play, and this element's emptied overlay is taken out of sight. The toolbar builds
-        // a new button when it refreshes (and Unity can rebuild its strip): checked twice a second, the new one takes
-        // the old one's place. Without Unity's strip (its toolbar changed), the button stays in its own overlay, styled
+        // a new button when it refreshes: the new one takes the old one's place. Unity rebuilds its strip when the game
+        // is paused or goes on, and the button is gone with the old strip: the same button is put back at once (seen
+        // every editor tick), since a new one from the toolbar comes two checks later and the strip was seen without
+        // the button, a button narrower, for up to a second at every pause. Without Unity's strip (its toolbar changed), the button stays in its own overlay, styled
         // there by FastPlay.uss.
         static void StyleAsPlayButtons()
         {
@@ -184,7 +188,7 @@ namespace GlitchArt.Studio
             {
                 var placed = playStrip.Q(ButtonName);
                 var built = strip.Children().FirstOrDefault();
-                if (!overlay.displayed) { placed?.RemoveFromHierarchy(); return; } // hidden from the toolbar's menu
+                if (!overlay.displayed) { placed?.RemoveFromHierarchy(); kept = null; return; } // hidden from the toolbar's menu
                 if (built != null)
                 {
                     placed?.RemoveFromHierarchy();
@@ -194,8 +198,17 @@ namespace GlitchArt.Studio
                     var image = built.Q<Image>();
                     if (image != null) image.style.width = IconWidth;
                     playStrip.Insert(1, built);
+                    kept = built;
+                    // (Taken out with Unity's old strip: back in the new one before the toolbar is drawn again.)
+                    built.RegisterCallback<DetachFromPanelEvent>(e =>
+                    {
+                        // On the toolbar's own schedule (run before it draws), and at the editor's next tick should that fail.
+                        e.originPanel?.visualTree?.schedule.Execute(StyleAsPlayButtons);
+                        EditorApplication.delayCall += StyleAsPlayButtons;
+                    });
                 }
-                else if (placed == null) { MainToolbar.Refresh(ToolbarPath); return; } // Unity rebuilt its strip: a new button
+                else if (placed == null && kept != null) { kept.RemoveFromHierarchy(); playStrip.Insert(1, kept); } // Unity rebuilt its strip: the same button, back
+                else if (placed == null) { MainToolbar.Refresh(ToolbarPath); return; } // no button yet: a new one
                 else if (playStrip.IndexOf(placed) != 1) { placed.RemoveFromHierarchy(); playStrip.Insert(1, placed); }
                 // Out of the toolbar's flow and unseen, not "display: none": that is how Unity reads an overlay as
                 // hidden by the user, and the button would go with it.
@@ -218,6 +231,8 @@ namespace GlitchArt.Studio
 
         static void KeepStyled()
         {
+            // (The button out of the toolbar: Unity rebuilt its strip. Put back now, not at the next check.)
+            if (kept != null && kept.panel == null) { StyleAsPlayButtons(); return; }
             if (EditorApplication.timeSinceStartup < nextStyleCheck) return;
             nextStyleCheck = EditorApplication.timeSinceStartup + 0.5;
             ShowButtonOnce(); // the toolbar can come after the first call: tried again until done
@@ -244,7 +259,7 @@ namespace GlitchArt.Studio
             catch (System.Exception) { /* Unity's toolbar changed: right-click the toolbar ▸ Fast Play shows it, a drag moves it. */ }
         }
 
-        static Overlay FindOverlay(string id = ToolbarPath)
+        internal static Overlay FindOverlay(string id = ToolbarPath)
         {
             try
             {

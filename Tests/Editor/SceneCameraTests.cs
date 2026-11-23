@@ -40,6 +40,16 @@ public class SceneCameraTests
     }
 
     [Test]
+    public void SteppingOutAboutAFarPointKeepsTheViewNearTheScene()
+    {
+        // A sky's box 400 units behind what is seen: twenty steps out once took the pivot beyond 1e8.
+        var pivot = Vector3.zero; float size = 10f; var sky = new Vector3(300f, 100f, 400f);
+        for (int i = 0; i < 60; i++) SceneCamera.ZoomAbout(pivot, size, sky, 2f, out pivot, out size);
+        Assert.AreEqual(SceneCamera.LargestSize, size, 1f, "the size stops");
+        Assert.Less(pivot.magnitude, 5f * SceneCamera.LargestSize, "and the pivot stays within a few sizes of the scene");
+    }
+
+    [Test]
     public void ATurnGoesRoundTheContactPointAtTheSameDistance()
     {
         var centre = new Vector3(2f, 0f, 5f);

@@ -1,28 +1,60 @@
 /* Fast Play's toolbar button drawn as Unity draws Play, Pause and Step: Unity's own rules (MainToolbarCommon,
    keyed to #PlayMode there) applied to Fast Play's overlay, with the same theme variables, so both skins follow. */
-#FastPlay .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element {
+#FastPlay .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element {
     border-width: 0;
     border-radius: 4px;
     margin: 0 1px;
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle {
     background-color: var(--unity-theme-background-color-201);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:hover:enabled {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:hover:enabled,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:hover:enabled {
     background-color: var(--unity-theme-background-color-202);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked {
     background-color: var(--unity-colors-button-background-pressed);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active {
     background-color: var(--unity-colors-button-background-pressed);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:hover:enabled {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:hover:enabled,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:hover:enabled {
     background-color: var(--unity-theme-background-color-203);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active:hover:enabled {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active:hover:enabled,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:active:hover:enabled {
     background-color: var(--unity-colors-button-background-pressed);
 }
-#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:active {
+#FastPlay .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:active,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-toggle:checked:active {
     background-color: var(--unity-theme-background-color-203);
+}
+
+/* A plain button among them (SceneCameraButton): the same grey, lighter under the pointer, pressed as they are. */
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element.unity-button,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-button {
+    background-color: var(--unity-theme-background-color-201);
+}
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element.unity-button:hover:enabled,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-button:hover:enabled {
+    background-color: var(--unity-theme-background-color-202);
+}
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-editor-toolbar__button-strip-element.unity-button:active,
+.glitch-art-play-style .unity-editor-toolbar__button-strip .unity-toolbar-button:active {
+    background-color: var(--unity-colors-button-background-pressed);
+}
+
+/* The bar between Play, Pause, Step and the game's sound (GameSound). */
+.glitch-art-sound-bar {
+    width: 1px;
+    height: 16px;
+    margin: 0 7px 0 5px;
+    align-self: center;
+    background-color: var(--unity-colors-default-text);
+    opacity: 0.35;
 }

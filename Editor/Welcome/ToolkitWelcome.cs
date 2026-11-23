@@ -6,21 +6,24 @@ using UnityEngine;
 namespace GlitchArt.Studio
 {
     /// <summary>
-    /// The toolkit's own Welcome page (Tools ▸ Glitch Art Studio ▸ Welcome), on the contract every Glitch Art plugin's
+    /// The toolkit's own Welcome page (Tools ▸ Forge Toolkit ▸ Welcome), on the contract every Forge plugin's
     /// page follows (<see cref="WelcomeWindow"/>): the logo, the tools that have a window, which build this is, the
-    /// Scene view's camera to choose (Default, Scene, Orbital), what else the toolkit adds, the Glitch Art packages
+    /// Scene view's camera to choose (Default, Scene, Orbital), what else the toolkit adds, the Forge packages
     /// installed, and links.
     /// </summary>
     public sealed class ToolkitWelcome : WelcomeWindow
     {
         protected override string PackageName => "io.glitchr.toolkit";
-        protected override string ProductName => "Glitch Art Toolkit";
-        protected override string LogoPath => "Packages/io.glitchr.toolkit/Editor/Images/GlitchArtToolkitLogo.png";
-        protected override float LogoWidth => 175f;   // the picture is 404 wide: the name stays the size it had at 240 of 554
-        protected override string About => "The editor tools every Glitch Art project shares: a Scene camera, text edited in the Scene view, publishing, and the small things that make the editor nicer to work in.";
+        protected override string ProductName => "Forge Toolkit";
+        protected override string LogoPath => "Packages/io.glitchr.toolkit/Editor/Images/ForgeToolkitLogo.png";
+        protected override float LogoWidth => 300f;   // as Forge MCP's: the mark over the name, 970 wide at the source
+        protected override string About => "The editor tools every Forge project shares: a Scene camera, text edited in the Scene view, publishing, and the small things that make the editor nicer to work in.";
 
-        [MenuItem("Tools/Glitch Art Studio/Welcome", false, -50)]
+        [MenuItem("Tools/Forge Toolkit/Welcome", false, -50)]
         public static void Open() => Open<ToolkitWelcome>();
+
+        [MenuItem("Tools/Forge Toolkit/Report a Problem", false, -48)]
+        static void ReportAProblem() => SupportWindow.Open(null);
 
         [InitializeOnLoadMethod]
         static void AtStartup() => ShowAtStartup<ToolkitWelcome>("io.glitchr.toolkit");
@@ -31,9 +34,11 @@ namespace GlitchArt.Studio
             new WelcomeButton("Orbit Camera", "Turns round an object", "GameObject/Orbit Camera"),
             new WelcomeButton("Hierarchy Settings", "Icons and required fields", "Tools/Hierarchy Settings"),
             new WelcomeButton("Dock Icon", "This project's Dock icon", "Tools/Dock Icon Settings"),
-            new WelcomeButton("Project Folders", "Art, Audio, Scenes, Scripts…", "Tools/Glitch Art Studio/Create Project Folders"),
-            new WelcomeButton("Apply Studio Layout", "The studio's windows", "Tools/Glitch Art Studio/Apply Studio Layout"),
-            new WelcomeButton("Obfuscate Assembly", "Hide a DLL's private names", "Tools/Glitch Art Studio/Obfuscate Assembly..."),
+            new WelcomeButton("Project Folders", "Art, Audio, Scenes, Scripts…", "Tools/Forge Toolkit/Create Project Folders"),
+            new WelcomeButton("Apply Studio Layout", "The studio's windows", "Tools/Forge Toolkit/Apply Studio Layout"),
+            new WelcomeButton("Obfuscate Assembly", "Hide a DLL's private names", "Tools/Forge Toolkit/Obfuscate Assembly..."),
+            new WelcomeButton("Decouple Plugins", "Plugins that ship without the toolkit", DecoupleWindow.Open),
+            new WelcomeButton("Sandboxes", "Test a package at a version", "Tools/Forge Toolkit/Sandboxes"),
         };
 
         protected override IEnumerable<WelcomeSection> Sections => new[]
@@ -41,7 +46,6 @@ namespace GlitchArt.Studio
             new WelcomeSection("Scene camera", () => SceneCamera.Mode.ToString(), CameraPart),
             new WelcomeSection("Also in the toolkit", () => $"{Also.Length} tools", AlsoPart),
             BuildSection(),
-            PackagesSection(),
             LinksSection(),
         };
 
@@ -76,10 +80,10 @@ namespace GlitchArt.Studio
             ("Camera target selector", "A component: a click on an object in the Game view attaches the orbit or the follow camera to it."),
             ("Scene text", "Double-click a TextMesh Pro text in the Scene view to type in it; a text toolbar; drag to move, with snapping."),
             ("Scene toolbar scroll", "A docked Scene-view toolbar too long for the window scrolls."),
-            ("Package publishing", "Right-click a package's folder ▸ Glitch Art Studio ▸ Publish Package: raw, compiled, or compiled and obfuscated."),
+            ("Package publishing", "Right-click a package's folder ▸ Forge Toolkit ▸ Publish Package: raw, compiled, or compiled and obfuscated."),
             ("Asset Store", "Unity's Asset Store Publishing Tools added to the project, and a package uploaded into its draft from batch mode."),
-            ("MCP for Unity", "Where MCP for Unity is installed: any editor window captured to a picture, C# compiled without a reload, the editor's status."),
-            ("Welcome pages", "This page's layout is a contract (WelcomeWindow) every Glitch Art plugin's own page derives from."),
+            ("Forge MCP", "Where Forge MCP is installed, two tools of the toolkit's own: Fast Play started from an AI tool, and C# compiled without a reload."),
+            ("Welcome pages", "This page's layout is a contract (WelcomeWindow) every Forge plugin's own page derives from."),
             ("Tutorials", "A plugin's first steps as a page of numbered steps that tick themselves (TutorialWindow), the same in every plugin."),
         };
 
