@@ -179,7 +179,7 @@ namespace Forge.Toolkit
         public VisualElement Timeline => timeline;
 
         VisualElement root, panel, bullets, timeline, buttons, markRow, track, trackFill;
-        Button outreachButton; bool across;
+        Button outreachButton; bool across; Label outreachLabel; VisualElement outreachBox; bool boxShown;
         readonly List<(VisualElement row, VisualElement dot)> bulletRows = new();
         Label count, title, code;
         Button tab;
@@ -365,14 +365,37 @@ namespace Forge.Toolkit
             }
             timeline.Add(row);
             markRow = row;
-            // Outreach on or off, from the game: lit when on (the tour plays by itself and a visitor can take it).
-            outreachButton = new Button(() => { outreach = !outreach; touchedOnce = false; if (outreach) Playing = true; Refresh(); }) { focusable = false, text = "OUTREACH OFF" };
+            // Outreach on or off, from the game: its name and a box ticked when on, as a toolbar's switch reads (the
+            // tour plays by itself and a visitor can take it); while a visitor has it, the seconds left by its name.
+            outreachButton = new Button(() => { outreach = !outreach; touchedOnce = false; if (outreach) Playing = true; Refresh(); }) { focusable = false, text = "" };
             foreach (var c in ExtraClasses) outreachButton.AddToClassList(c);
             var ob = outreachButton.style;
-            ob.height = 36; Pad(ob, 0f, 14f); ob.marginLeft = ob.marginRight = ob.marginTop = ob.marginBottom = 0;
-            ob.fontSize = 12; ob.unityFontStyleAndWeight = FontStyle.Bold; ob.letterSpacing = 1;
-            ob.borderLeftWidth = ob.borderRightWidth = ob.borderTopWidth = ob.borderBottomWidth = 0;
+            ob.height = 34; Pad(ob, 0f, 10f); ob.marginLeft = ob.marginRight = ob.marginTop = ob.marginBottom = 0;
+            ob.flexDirection = FlexDirection.Row; ob.alignItems = Align.Center;
+            ob.backgroundColor = Back;
+            ob.borderLeftWidth = ob.borderRightWidth = ob.borderTopWidth = ob.borderBottomWidth = 1;
+            ob.borderLeftColor = ob.borderRightColor = ob.borderTopColor = ob.borderBottomColor = Edge;
             ob.borderTopLeftRadius = ob.borderTopRightRadius = ob.borderBottomLeftRadius = ob.borderBottomRightRadius = 8;
+            outreachLabel = new Label("Outreach") { pickingMode = PickingMode.Ignore };
+            var ol = outreachLabel.style; ol.fontSize = 16; ol.color = Ink; ol.marginRight = 10; Pad(ol, 0f, 0f);
+            outreachBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            var bx = outreachBox.style; bx.width = bx.height = 18; bx.flexShrink = 0;
+            bx.borderTopLeftRadius = bx.borderTopRightRadius = bx.borderBottomLeftRadius = bx.borderBottomRightRadius = 3;
+            bx.borderLeftWidth = bx.borderRightWidth = bx.borderTopWidth = bx.borderBottomWidth = 1.5f;
+            bx.borderLeftColor = bx.borderRightColor = bx.borderTopColor = bx.borderBottomColor = new Color(1f, 1f, 1f, 0.55f);
+            outreachBox.generateVisualContent += ctx =>
+            {
+                if (!outreach) return;
+                // (The tick, in the box's own size.)
+                var r = outreachBox.contentRect; var p = ctx.painter2D;
+                p.strokeColor = Dark; p.lineWidth = 2.2f; p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+                p.BeginPath();
+                p.MoveTo(new Vector2(r.xMin + r.width * 0.22f, r.yMin + r.height * 0.52f));
+                p.LineTo(new Vector2(r.xMin + r.width * 0.42f, r.yMin + r.height * 0.72f));
+                p.LineTo(new Vector2(r.xMin + r.width * 0.78f, r.yMin + r.height * 0.30f));
+                p.Stroke();
+            };
+            outreachButton.Add(outreachLabel); outreachButton.Add(outreachBox);
             outreachButton.tooltip = "Outreach: the tour plays by itself, round and round; anyone can take it over (it pauses for them), and it goes on by itself again when left alone. Click to switch it on or off";
             // The time cursor: along the marks' foot, through each step's mark as its time runs and on to the next.
             track = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -518,8 +541,8 @@ namespace Forge.Toolkit
             }
             if (outreachButton != null)
             {
-                string text = !outreach ? "OUTREACH OFF" : playing ? "OUTREACH ON" : $"OUTREACH  -  YOURS, ON BY ITSELF IN {Mathf.CeilToInt(Mathf.Max(0f, idleSeconds - Idle))} S";
-                if (outreachButton.text != text) outreachButton.text = text;
+                string text = outreach && !playing ? $"Outreach  (yours, on by itself in {Mathf.CeilToInt(Mathf.Max(0f, idleSeconds - Idle))} s)" : "Outreach";
+                if (outreachLabel.text != text) outreachLabel.text = text;
             }
         }
 
@@ -582,8 +605,13 @@ namespace Forge.Toolkit
             }
             if (outreachButton != null)
             {
-                outreachButton.style.backgroundColor = outreach ? Accent : Unlit;
-                outreachButton.style.color = outreach ? Dark : Muted;
+                // (The box filled with the accent and ticked when on, empty when off.)
+                if (boxShown != outreach || outreachBox.resolvedStyle.backgroundColor != (outreach ? Accent : Color.clear))
+                {
+                    boxShown = outreach;
+                    outreachBox.style.backgroundColor = outreach ? Accent : Color.clear;
+                    outreachBox.MarkDirtyRepaint();
+                }
             }
         }
     }
