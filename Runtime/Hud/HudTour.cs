@@ -57,6 +57,23 @@ namespace Forge.Toolkit
         public static Align Across(ScreenPlace place) => Column(place) == 0 ? Align.FlexStart : Column(place) == 1 ? Align.Center : Align.FlexEnd;
     }
 
+    /// <summary>A slider under a step's text: a value of the scene to try, read and set by the tour.</summary>
+    public sealed class TourSlider
+    {
+        public string Name;
+        public float Min, Max;
+        public Func<float> Get;
+        public Action<float> Set;
+        /// <summary>The value as written beside the slider (whole numbers by default).</summary>
+        public Func<float, string> Show = v => Mathf.RoundToInt(v).ToString();
+
+        public TourSlider(string name, float min, float max, Func<float> get, Action<float> set, Func<float, string> show = null)
+        {
+            Name = name; Min = min; Max = max; Get = get; Set = set;
+            if (show != null) Show = show;
+        }
+    }
+
     /// <summary>One step of a <see cref="HudTour"/>: its name, what it says, the code it shows, how long it lasts.</summary>
     public sealed class TourStep
     {
@@ -65,7 +82,21 @@ namespace Forge.Toolkit
         /// <summary>Code shown under the bullets (none: null).</summary>
         public string Code;
         /// <summary>How long it lasts when the tour plays by itself, in seconds.</summary>
-        public float Seconds = 14f;
+        public float Seconds;
+        /// <summary>How long the step lasts: its own <see cref="Seconds"/>, or as long as its text takes to read
+        /// (8 s and a third of a second a word, 12 to 35 s).</summary>
+        public float Duration
+        {
+            get
+            {
+                if (Seconds > 0f) return Seconds;
+                int words = (Title ?? "").Split(' ').Length;
+                foreach (var b in Bullets ?? Array.Empty<string>()) words += b.Split(' ').Length;
+                return Mathf.Clamp(8f + words / 3f, 12f, 35f);
+            }
+        }
+        /// <summary>Sliders under the step's text, to try what it says (none: empty).</summary>
+        public TourSlider[] Sliders = Array.Empty<TourSlider>();
 
         public TourStep(string title, string shortTitle, string code, params string[] bullets)
         {
@@ -96,6 +127,8 @@ namespace Forge.Toolkit
         [Tooltip("How wide the step's panel is, in points.")] [Range(280f, 900f)] public float panelWidth = 540f;
         [Tooltip("The step's panel is open (off: folded away, only its \"i\" tab shown; the tab opens and closes it).")]
         public bool panelOpen = true;
+        [Tooltip("The HUD's one colour: the step shown, the bullet being read (bouncing), the time cursor, the tab's i, Outreach.")]
+        public Color accent = new(0.95f, 0.76f, 0.31f);
         [Tooltip("Outreach (the tour on a screen at a show, a museum, an open day): it plays by itself, round and round; anyone who clicks, drags or presses a key takes it over and plays with it; untouched for Idle Seconds, it plays by itself again. \"Outreach enabled\" is written over the timeline.")]
         public bool outreach;
         [Tooltip("With Outreach: how long untouched before the tour plays by itself again, in seconds.")] [Range(5f, 300f)] public float idleSeconds = 30f;
@@ -135,18 +168,34 @@ namespace Forge.Toolkit
         /// <summary>The timeline.</summary>
         public VisualElement Timeline => timeline;
 
-        VisualElement root, panel, bullets, timeline, progress, buttons;
+        VisualElement root, panel, bullets, timeline, buttons, markRow, track, trackFill;
+        Button outreachButton; bool across;
+        readonly List<(VisualElement row, VisualElement dot)> bulletRows = new();
         Label count, title, code;
         Button tab;
+        VisualElement holder, controls;
+        bool shownOpen = true;
 
-        // The panel open or folded away (by display: the panel carries the game's kept classes, so a HUD that shows
-        // and hides its parts leaves it alone).
+        // The panel open, or slid off by its edge of the screen with its tab left showing (eased by a transition on
+        // the panel and tab together; how far is the panel's own size and the frame's margin).
         void ShowPanel()
         {
-            if (panel == null || tab == null) return;
-            panel.style.display = panelOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            if (panel == null || tab == null || holder == null) return;
+            shownOpen = panelOpen;
             tab.tooltip = panelOpen ? "Hide the explanation" : "Show the explanation";
-            tab.style.opacity = panelOpen ? 0.85f : 1f;
+            int column = ScreenPlaces.Column(panelPlace), row = ScreenPlaces.Row(panelPlace);
+            float across = panel.resolvedStyle.width, high = panel.resolvedStyle.height;
+            if (float.IsNaN(across) || across <= 0f) across = panelWidth;
+            if (float.IsNaN(high) || high <= 0f) high = 400f;
+            float x = 0f, y = 0f;
+            if (!panelOpen)
+            {
+                if (column == 0) x = -(across + 18f);
+                else if (column == 2) x = across + 18f;
+                else if (row == 2) y = high + 18f;
+                else y = -(high + 18f);
+            }
+            holder.style.translate = new Translate(x, y);
         }
         Button back, play, on;
         readonly List<Button> marks = new();
@@ -155,9 +204,14 @@ namespace Forge.Toolkit
         Label outreachNote;
         ScreenPlace builtPanel, builtTimeline; float builtWidth;
 
-        static readonly Color Ink = new(0.94f, 0.94f, 0.93f), Muted = new(0.71f, 0.71f, 0.68f), Accent = new(0.95f, 0.76f, 0.31f);
+        static readonly Color Ink = new(0.94f, 0.94f, 0.93f), Muted = new(0.71f, 0.71f, 0.68f);
+        // The theme's one colour (the Inspector's Accent): the tab's "i", the step shown, Outreach, the time cursor,
+        // the bullets read; the steps done in a dark shade of it.
+        Color Accent => accent;
+        Color Done => new(accent.r * 0.3f, accent.g * 0.3f, accent.b * 0.3f, 0.85f);
+        Color builtAccent;
         static readonly Color Back = new(0.063f, 0.071f, 0.094f, 0.9f), Edge = new(1f, 1f, 1f, 0.1f), Unlit = new(0.19f, 0.21f, 0.26f, 0.75f);
-        static readonly Color Done = new(0.27f, 0.25f, 0.17f, 0.8f), Dark = new(0.106f, 0.078f, 0.024f);
+        static readonly Color Dark = new(0.106f, 0.078f, 0.024f);
 
         /// <summary>Goes to step <paramref name="step"/> (held within the tour).</summary>
         public void Go(int step)
@@ -191,7 +245,7 @@ namespace Forge.Toolkit
         void Build()
         {
             root.Clear(); marks.Clear();
-            builtPanel = panelPlace; builtTimeline = timelinePlace; builtWidth = panelWidth;
+            builtPanel = panelPlace; builtAccent = accent; builtTimeline = timelinePlace; builtWidth = panelWidth;
             var screen = new VisualElement { pickingMode = PickingMode.Ignore };
             screen.style.position = Position.Absolute; screen.style.left = 0; screen.style.right = 0; screen.style.top = 0; screen.style.bottom = 0;
             root.Add(screen);
@@ -214,12 +268,16 @@ namespace Forge.Toolkit
             code = new Label(); var cs = code.style;
             cs.fontSize = 15; cs.whiteSpace = WhiteSpace.Normal; cs.color = new Color(0.81f, 0.89f, 1f); Box(cs, new Color(0f, 0f, 0f, 0.45f), 8f); Pad(cs, 10f, 12f);
             cs.marginTop = 10; cs.marginBottom = 4;
-            panel.Add(count); panel.Add(title); panel.Add(bullets); panel.Add(code);
+            controls = new VisualElement();
+            panel.Add(count); panel.Add(title); panel.Add(bullets); panel.Add(code); panel.Add(controls);
             // The panel with its tab, an "i" on its side toward the middle of the screen (under or over it when the
             // panel is in the middle column): a click folds the panel away, leaving the tab, and opens it again.
             int column = ScreenPlaces.Column(panelPlace), panelRow = ScreenPlaces.Row(panelPlace);
             bool beside = column != 1;
-            var holder = new VisualElement { pickingMode = PickingMode.Ignore };
+            holder = new VisualElement { pickingMode = PickingMode.Ignore };
+            holder.style.transitionProperty = new List<StylePropertyName> { new("translate") };
+            holder.style.transitionDuration = new List<TimeValue> { new(0.35f, TimeUnit.Second) };
+            holder.style.transitionTimingFunction = new List<EasingFunction> { new(EasingMode.EaseInOutCubic) };
             holder.style.flexDirection = beside ? (column == 2 ? FlexDirection.RowReverse : FlexDirection.Row) : (panelRow == 2 ? FlexDirection.ColumnReverse : FlexDirection.Column);
             holder.style.alignItems = beside ? Align.FlexStart : Align.Center;
             holder.style.maxHeight = Length.Percent(100f); holder.style.flexShrink = 1;
@@ -228,10 +286,16 @@ namespace Forge.Toolkit
             var tb = tab.style;
             tb.width = beside ? 30 : 56; tb.height = beside ? 56 : 30; tb.flexShrink = 0;
             tb.marginLeft = tb.marginRight = tb.marginTop = tb.marginBottom = 0; Pad(tb, 0f, 0f);
-            tb.marginTop = beside ? 18 : 0;
-            tb.fontSize = 19; tb.unityFontStyleAndWeight = FontStyle.Bold; tb.unityTextAlign = TextAnchor.MiddleCenter; tb.color = Dark;
-            tb.backgroundColor = Accent;
-            tb.borderLeftWidth = tb.borderRightWidth = tb.borderTopWidth = tb.borderBottomWidth = 0;
+            tb.marginTop = beside ? 24 : 0;
+            // (The panel's own colour and edge, its "i" in the accent: part of the panel, joined to it over its edge.)
+            if (beside) { if (column == 0) tb.marginLeft = -1; else tb.marginRight = -1; }
+            else { if (panelRow == 2) tb.marginBottom = -1; else tb.marginTop = -1; }
+            tb.fontSize = 19; tb.unityFontStyleAndWeight = FontStyle.Bold; tb.unityTextAlign = TextAnchor.MiddleCenter; tb.color = Accent;
+            tb.backgroundColor = Back;
+            tb.borderLeftWidth = tb.borderRightWidth = tb.borderTopWidth = tb.borderBottomWidth = 1;
+            tb.borderLeftColor = tb.borderRightColor = tb.borderTopColor = tb.borderBottomColor = Edge;
+            if (beside) { if (column == 0) tb.borderLeftWidth = 0; else tb.borderRightWidth = 0; }
+            else { if (panelRow == 2) tb.borderBottomWidth = 0; else tb.borderTopWidth = 0; }
             // (Rounded on its free side only, so it reads as a tab of the panel.)
             float round = 10f;
             tb.borderTopLeftRadius = (beside ? column == 2 : panelRow == 2) ? round : 0f;
@@ -239,6 +303,7 @@ namespace Forge.Toolkit
             tb.borderTopRightRadius = (beside ? column == 0 : panelRow == 2) ? round : 0f;
             tb.borderBottomRightRadius = (beside ? column == 0 : panelRow == 0) ? round : 0f;
             holder.Add(panel); holder.Add(tab);
+            panel.RegisterCallback<GeometryChangedEvent>(_ => { if (!panelOpen) ShowPanel(); });
             panelFrame.Add(holder);
             screen.Add(panelFrame);
             ShowPanel();
@@ -248,7 +313,7 @@ namespace Forge.Toolkit
             timeline.AddToClassList("hud-tour-timeline");
             foreach (var c in ExtraClasses) timeline.AddToClassList(c);
             var timelineFrame = ScreenPlaces.Frame(timelinePlace, 18f);
-            bool across = ScreenPlaces.Row(timelinePlace) != 1 || ScreenPlaces.Column(timelinePlace) == 1;
+            across = ScreenPlaces.Row(timelinePlace) != 1 || ScreenPlaces.Column(timelinePlace) == 1;
             var ts = timeline.style;
             ts.flexDirection = across ? FlexDirection.Row : FlexDirection.Column; ts.alignItems = Align.Center;
             ts.maxWidth = Length.Percent(100f); ts.flexShrink = 0;
@@ -280,10 +345,33 @@ namespace Forge.Toolkit
                 row.Add(b); marks.Add(b);
             }
             timeline.Add(row);
-            progress = new VisualElement { pickingMode = PickingMode.Ignore };
-            foreach (var c in ExtraClasses) progress.AddToClassList(c);
-            progress.style.position = Position.Absolute; progress.style.height = 3; progress.style.backgroundColor = Dark;
-            progress.style.borderTopLeftRadius = progress.style.borderTopRightRadius = progress.style.borderBottomLeftRadius = progress.style.borderBottomRightRadius = 2;
+            markRow = row;
+            // Outreach on or off, from the game: lit when on (the tour plays by itself and a visitor can take it).
+            outreachButton = new Button(() => { outreach = !outreach; if (outreach) Playing = true; Refresh(); }) { focusable = false, text = "OUTREACH" };
+            var ob = outreachButton.style;
+            ob.height = across ? 40 : 34; ob.marginLeft = across ? 8 : 0; ob.marginTop = across ? 0 : 8; Pad(ob, 0f, 12f);
+            ob.fontSize = 12; ob.unityFontStyleAndWeight = FontStyle.Bold; ob.letterSpacing = 1;
+            ob.borderLeftWidth = ob.borderRightWidth = ob.borderTopWidth = ob.borderBottomWidth = 0;
+            ob.borderTopLeftRadius = ob.borderTopRightRadius = ob.borderBottomLeftRadius = ob.borderBottomRightRadius = 8;
+            outreachButton.tooltip = "Outreach: the tour plays by itself, round and round; anyone can take it over, and it goes on by itself again when left alone";
+            timeline.Add(outreachButton);
+            // The time cursor: along the marks' foot, through each step's mark as its time runs and on to the next.
+            track = new VisualElement { pickingMode = PickingMode.Ignore };
+            var ks = track.style;
+            ks.position = Position.Absolute; ks.height = 4; ks.bottom = 3; ks.backgroundColor = new Color(1f, 1f, 1f, 0.1f);
+            ks.borderTopLeftRadius = ks.borderTopRightRadius = ks.borderBottomLeftRadius = ks.borderBottomRightRadius = 2;
+            trackFill = new VisualElement { pickingMode = PickingMode.Ignore };
+            var fs = trackFill.style;
+            fs.position = Position.Absolute; fs.left = 0; fs.top = 0; fs.bottom = 0; fs.backgroundColor = Accent;
+            fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 2;
+            var knob = new VisualElement { pickingMode = PickingMode.Ignore, name = "knob" };
+            var kn = knob.style;
+            kn.position = Position.Absolute; kn.width = kn.height = 10; kn.top = -3; kn.right = -5; kn.backgroundColor = Ink;
+            kn.borderTopLeftRadius = kn.borderTopRightRadius = kn.borderBottomLeftRadius = kn.borderBottomRightRadius = 5;
+            trackFill.Add(knob);
+            track.Add(trackFill);
+            timeline.Add(track);
+
             // "Outreach enabled" over the timeline (under it at the top), and how long until it plays by itself.
             outreachNote = new Label { pickingMode = PickingMode.Ignore };
             var os = outreachNote.style;
@@ -294,7 +382,7 @@ namespace Forge.Toolkit
             if (ScreenPlaces.Row(timelinePlace) == 0) { timelineFrame.Add(timeline); timelineFrame.Add(outreachNote); }
             else { timelineFrame.Add(outreachNote); timelineFrame.Add(timeline); }
             screen.Add(timelineFrame);
-            screen.Add(progress);
+
         }
 
         Button Small(string tip, Action click, Action<Painter2D, Rect> draw)
@@ -334,16 +422,42 @@ namespace Forge.Toolkit
             var s = Steps[at];
             count.text = $"STEP {at + 1} OF {Steps.Count}";
             title.text = s.Title;
-            bullets.Clear();
+            bullets.Clear(); bulletRows.Clear();
             foreach (var line in s.Bullets)
             {
                 var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.FlexStart; row.style.marginBottom = 10;
-                var dot = new VisualElement(); var ds = dot.style;
-                ds.width = ds.height = 8; ds.borderTopLeftRadius = ds.borderTopRightRadius = ds.borderBottomLeftRadius = ds.borderBottomRightRadius = 4;
-                ds.backgroundColor = Accent; ds.marginTop = 9; ds.marginRight = 12; ds.marginLeft = 2; ds.flexShrink = 0;
-                var text = new Label(line); text.style.fontSize = 19; text.style.whiteSpace = WhiteSpace.Normal; text.style.flexShrink = 1; text.style.flexGrow = 1; text.style.color = Ink;
-                row.Add(dot); row.Add(text);
+                // (The dot in a slot as tall as the text's first line, centred in it: its size changes, not its place.)
+                var slot = new VisualElement { pickingMode = PickingMode.Ignore }; var ss = slot.style;
+                ss.width = 22; ss.height = 26; ss.flexShrink = 0; ss.alignItems = Align.Center; ss.justifyContent = Justify.Center; ss.marginRight = 4;
+                var dot = new VisualElement { pickingMode = PickingMode.Ignore }; var ds = dot.style;
+                ds.width = ds.height = 9; ds.borderTopLeftRadius = ds.borderTopRightRadius = ds.borderBottomLeftRadius = ds.borderBottomRightRadius = 4.5f;
+                ds.backgroundColor = Accent;
+                slot.Add(dot);
+                var text = new Label(line) { pickingMode = PickingMode.Ignore }; text.style.fontSize = 19; text.style.whiteSpace = WhiteSpace.Normal; text.style.flexShrink = 1; text.style.flexGrow = 1; text.style.color = Ink;
+                text.style.marginTop = 0; text.style.paddingTop = 0;
+                row.Add(slot); row.Add(text);
+                // A click on a bullet: the step's time back (or on) to where that bullet is read.
+                int which = bulletRows.Count, count = s.Bullets.Length;
+                row.pickingMode = PickingMode.Position;
+                row.RegisterCallback<PointerDownEvent>(e => { InStep = Steps[at].Duration * which / Mathf.Max(1, count) + 0.01f; e.StopPropagation(); });
                 bullets.Add(row);
+                row.style.transitionProperty = new List<StylePropertyName> { new("opacity") };
+                row.style.transitionDuration = new List<TimeValue> { new(0.5f, TimeUnit.Second) };
+                bulletRows.Add((row, dot));
+            }
+            controls.Clear();
+            foreach (var t in s.Sliders)
+            {
+                var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.style.marginTop = 10;
+                var name = new Label(t.Name); name.style.fontSize = 16; name.style.color = Ink; name.style.width = 170; name.style.whiteSpace = WhiteSpace.Normal;
+                var slider = new Slider(t.Min, t.Max) { value = Mathf.Clamp(t.Get(), t.Min, t.Max), focusable = false };
+                slider.style.flexGrow = 1; slider.style.marginLeft = slider.style.marginRight = 6;
+                var value = new Label(t.Show(slider.value)); value.style.fontSize = 16; value.style.color = Accent; value.style.unityFontStyleAndWeight = FontStyle.Bold;
+                value.style.width = 64; value.style.unityTextAlign = TextAnchor.MiddleRight;
+                var tried = t;
+                slider.RegisterValueChangedCallback(e => { tried.Set(e.newValue); value.text = tried.Show(e.newValue); });
+                row.Add(name); row.Add(slider); row.Add(value);
+                controls.Add(row);
             }
             code.text = s.Code ?? "";
             code.style.display = string.IsNullOrEmpty(s.Code) ? DisplayStyle.None : DisplayStyle.Flex;
@@ -396,9 +510,9 @@ namespace Forge.Toolkit
         protected virtual void Update()
         {
             if (root == null) return;
-            if (builtPanel != panelPlace || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
+            if (builtPanel != panelPlace || builtAccent != accent || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
             if (entered != at) Go(at);   // (changed in the Inspector)
-            if (panel != null && (panel.style.display.value == DisplayStyle.None) == panelOpen) ShowPanel();   // (the same)
+            if (panel != null && shownOpen != panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
             {
                 InStep += Time.unscaledDeltaTime;
@@ -410,25 +524,50 @@ namespace Forge.Toolkit
                     if (Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
                 }
 #endif
-                if (playing && InStep >= Steps[at].Seconds)
+                if (playing && InStep >= Steps[at].Duration)
                 {
                     if (at < Steps.Count - 1) Step(1); else if (outreach) Go(0); else Playing = false;
                 }
             }
             Tick(at, InStep);
-            // The time the step has left, under its mark, while the tour plays by itself.
-            if (progress != null && at < marks.Count)
+            // The bullets with the time: while the tour plays, each in its share of the step's time, the one being read
+            // lit with a larger dot, those to come faint; still (paused, a visitor's), all of them as they are.
+            if (bulletRows.Count > 0)
             {
-                var m = marks[at].worldBound; var o = root.worldBound;
-                bool shown = playing && Application.isPlaying && !float.IsNaN(m.width) && m.width > 0f;
-                // (Visibility, not display: a game's HUD that shows and hides its parts by their display left it on.)
-                progress.style.visibility = shown ? Visibility.Visible : Visibility.Hidden;
+                bool reading = playing && Application.isPlaying;
+                int now = reading ? Mathf.Min(bulletRows.Count - 1, (int)(Mathf.Clamp01(InStep / Steps[at].Duration) * bulletRows.Count)) : -1;
+                for (int i = 0; i < bulletRows.Count; i++)
+                {
+                    var (row, dot) = bulletRows[i];
+                    float o = !reading ? 1f : i <= now ? 1f : 0.3f;
+                    if (!Mathf.Approximately(row.resolvedStyle.opacity, o)) row.style.opacity = o;
+                    // (The dot: grey to come, the accent read, pulsing gently while it is read; in its slot, in place.)
+                    var colour = !reading || i <= now ? Accent : new Color(Muted.r, Muted.g, Muted.b, 0.55f);
+                    if (dot.resolvedStyle.backgroundColor != colour) dot.style.backgroundColor = colour;
+                    float pulse = reading && i == now ? 1.25f + 0.12f * Mathf.Sin(Time.unscaledTime * 3f) : 1f;
+                    dot.style.scale = new Scale(Vector2.one * pulse);
+                }
+            }
+            // The time cursor: from the first mark's start to the last mark's end, through the shown step's mark as
+            // far as its time has run (all of it once it is past, while the tour stands on it).
+            if (track != null && markRow != null && at < marks.Count)
+            {
+                var first = marks[0].layout; var last = marks[marks.Count - 1].layout; var m = marks[at].layout; var rowAt = markRow.layout;
+                bool shown = across && !float.IsNaN(m.width) && m.width > 0f;
+                track.style.visibility = shown ? Visibility.Visible : Visibility.Hidden;
                 if (shown)
                 {
-                    progress.style.left = m.x - o.x + 6f;
-                    progress.style.top = m.yMax - o.y - 6f;
-                    progress.style.width = Mathf.Max(0f, m.width - 12f) * Mathf.Clamp01(InStep / Steps[at].Seconds);
+                    float x0 = rowAt.x + first.x, x1 = rowAt.x + last.xMax;
+                    float run = Application.isPlaying ? Mathf.Clamp01(InStep / Steps[at].Duration) : 0f;
+                    float cursor = rowAt.x + m.x + m.width * run;
+                    track.style.left = x0; track.style.width = Mathf.Max(0f, x1 - x0);
+                    trackFill.style.width = Mathf.Max(0f, cursor - x0);
                 }
+            }
+            if (outreachButton != null)
+            {
+                outreachButton.style.backgroundColor = outreach ? Accent : Unlit;
+                outreachButton.style.color = outreach ? Dark : Muted;
             }
         }
     }

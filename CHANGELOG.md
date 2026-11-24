@@ -20,6 +20,12 @@
   tour's parts. The step's time-left line is hidden by its visibility (a HUD that sets its parts' display left it on).
 - Step tour: the step's panel folds away behind an "i" tab on its side toward the middle of the screen (under or
   over it for a panel in the middle column); a click opens or closes it, `panelOpen` in the Inspector too.
+- Step tour: the panel slides off by its edge of the screen (eased) and its tab is the panel's own colour; sliders
+  under a step's text to try what it says (`TourStep.Sliders`, `TourSlider`); a time cursor along the timeline's
+  foot running through each step's mark and on to the next; an Outreach button at the timeline's end; each step as
+  long as its text takes to read (`Duration`, 12 to 35 s, unless `Seconds` is set); the bullets read in turn while
+  the tour plays (grey to come, the one being read pulsing, a click on a bullet takes the step's time back or on to
+  it); one theme colour, `accent`, in the Inspector for all of it.
 - HUD kit: `HudBar.Bare()`, the bar without a frame of its own, its buttons as tall and of the same colours as a
   row of `HudSwitches`, for a HUD whose other controls stand free on the same line.
 - HUD kit: `HudWheel`, the wheel (and two fingers on a trackpad) for a game HUD without Play. Out of Play the Game
