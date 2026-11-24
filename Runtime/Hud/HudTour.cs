@@ -131,6 +131,8 @@ namespace Forge.Toolkit
         public Color accent = new(0.95f, 0.76f, 0.31f);
         [Tooltip("Outreach (the tour on a screen at a show, a museum, an open day): it plays by itself, round and round; anyone who clicks, drags or presses a key takes it over and plays with it; untouched for Idle Seconds, it plays by itself again. \"Outreach enabled\" is written over the timeline.")]
         public bool outreach;
+        [Tooltip("Where the Outreach button sits (it says on, off, or how long a visitor still has the tour).")]
+        public ScreenPlace outreachPlace = ScreenPlace.BottomRight;
         [Tooltip("With Outreach: how long untouched before the tour plays by itself again, in seconds.")] [Range(5f, 300f)] public float idleSeconds = 30f;
 
         public abstract IReadOnlyList<TourStep> Steps { get; }
@@ -156,11 +158,19 @@ namespace Forge.Toolkit
         /// <summary>Whether the pointer is over the tour's panel, its timeline or any other picked UI part.</summary>
         public bool OverUi(Vector2 screen)
         {
-            if (root?.panel == null) return false;
-            var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
-            var picked = root.panel.Pick(p);
-            return picked != null && picked.pickingMode == PickingMode.Position;
+            // (Every UI document's: the tour's and a game's own, its bar's buttons being theirs to press.)
+            if (Time.unscaledTime - documentsAt > 1f || documents == null) { documents = FindObjectsByType<UIDocument>(FindObjectsSortMode.None); documentsAt = Time.unscaledTime; }
+            foreach (var d in documents)
+            {
+                var r = d != null ? d.rootVisualElement : null;
+                if (r?.panel == null) continue;
+                var p = RuntimePanelUtils.ScreenToPanel(r.panel, new Vector2(screen.x, Screen.height - screen.y));
+                var picked = r.panel.Pick(p);
+                if (picked != null && picked.pickingMode == PickingMode.Position) return true;
+            }
+            return false;
         }
+        static UIDocument[] documents; static float documentsAt = -10f;
         public void Step(int direction) => Go(at + direction);
 
         /// <summary>The panel (for a game that lays its picture out round it).</summary>
@@ -201,7 +211,7 @@ namespace Forge.Toolkit
         readonly List<Button> marks = new();
         int entered = -1;
         float lastTouch = -1e6f; bool touchedOnce; Vector3 lastMouse;
-        Label outreachNote;
+        ScreenPlace builtOutreach;
         ScreenPlace builtPanel, builtTimeline; float builtWidth;
 
         static readonly Color Ink = new(0.94f, 0.94f, 0.93f), Muted = new(0.71f, 0.71f, 0.68f);
@@ -223,11 +233,20 @@ namespace Forge.Toolkit
             Refresh();
         }
 
+        bool hadBackground;
+
+        protected virtual void OnDisable()
+        {
+            if (Application.isPlaying) Application.runInBackground = hadBackground;
+        }
+
         protected virtual void OnEnable()
         {
             root = GetComponent<UIDocument>().rootVisualElement;
             if (root == null) return;
             if (outreach && Application.isPlaying) playing = true;
+            // A tour on a screen goes on while another window has the focus (Unity stops a game otherwise).
+            if (Application.isPlaying) { hadBackground = Application.runInBackground; Application.runInBackground = true; }
             Build();
             Go(at);
         }
@@ -245,7 +264,7 @@ namespace Forge.Toolkit
         void Build()
         {
             root.Clear(); marks.Clear();
-            builtPanel = panelPlace; builtAccent = accent; builtTimeline = timelinePlace; builtWidth = panelWidth;
+            builtPanel = panelPlace; builtAccent = accent; builtOutreach = outreachPlace; builtTimeline = timelinePlace; builtWidth = panelWidth;
             var screen = new VisualElement { pickingMode = PickingMode.Ignore };
             screen.style.position = Position.Absolute; screen.style.left = 0; screen.style.right = 0; screen.style.top = 0; screen.style.bottom = 0;
             root.Add(screen);
@@ -347,14 +366,14 @@ namespace Forge.Toolkit
             timeline.Add(row);
             markRow = row;
             // Outreach on or off, from the game: lit when on (the tour plays by itself and a visitor can take it).
-            outreachButton = new Button(() => { outreach = !outreach; if (outreach) Playing = true; Refresh(); }) { focusable = false, text = "OUTREACH" };
+            outreachButton = new Button(() => { outreach = !outreach; touchedOnce = false; if (outreach) Playing = true; Refresh(); }) { focusable = false, text = "OUTREACH OFF" };
+            foreach (var c in ExtraClasses) outreachButton.AddToClassList(c);
             var ob = outreachButton.style;
-            ob.height = across ? 40 : 34; ob.marginLeft = across ? 8 : 0; ob.marginTop = across ? 0 : 8; Pad(ob, 0f, 12f);
+            ob.height = 36; Pad(ob, 0f, 14f); ob.marginLeft = ob.marginRight = ob.marginTop = ob.marginBottom = 0;
             ob.fontSize = 12; ob.unityFontStyleAndWeight = FontStyle.Bold; ob.letterSpacing = 1;
             ob.borderLeftWidth = ob.borderRightWidth = ob.borderTopWidth = ob.borderBottomWidth = 0;
             ob.borderTopLeftRadius = ob.borderTopRightRadius = ob.borderBottomLeftRadius = ob.borderBottomRightRadius = 8;
-            outreachButton.tooltip = "Outreach: the tour plays by itself, round and round; anyone can take it over, and it goes on by itself again when left alone";
-            timeline.Add(outreachButton);
+            outreachButton.tooltip = "Outreach: the tour plays by itself, round and round; anyone can take it over (it pauses for them), and it goes on by itself again when left alone. Click to switch it on or off";
             // The time cursor: along the marks' foot, through each step's mark as its time runs and on to the next.
             track = new VisualElement { pickingMode = PickingMode.Ignore };
             var ks = track.style;
@@ -372,16 +391,17 @@ namespace Forge.Toolkit
             track.Add(trackFill);
             timeline.Add(track);
 
-            // "Outreach enabled" over the timeline (under it at the top), and how long until it plays by itself.
-            outreachNote = new Label { pickingMode = PickingMode.Ignore };
-            var os = outreachNote.style;
-            os.fontSize = 13; os.unityFontStyleAndWeight = FontStyle.Bold; os.letterSpacing = 1; os.color = Dark;
-            os.backgroundColor = Accent; Pad(os, 3f, 12f); os.marginBottom = os.marginTop = 6; os.alignSelf = Align.Center;
-            os.borderTopLeftRadius = os.borderTopRightRadius = os.borderBottomLeftRadius = os.borderBottomRightRadius = 10;
-            os.display = DisplayStyle.None;
-            if (ScreenPlaces.Row(timelinePlace) == 0) { timelineFrame.Add(timeline); timelineFrame.Add(outreachNote); }
-            else { timelineFrame.Add(outreachNote); timelineFrame.Add(timeline); }
+            timelineFrame.Add(timeline);
             screen.Add(timelineFrame);
+            // Outreach, a button of its own at its own place (bottom right by default): on, off, or a visitor's.
+            var outreachFrame = ScreenPlaces.Frame(outreachPlace, 18f);
+            if (ScreenPlaces.Row(outreachPlace) == ScreenPlaces.Row(timelinePlace) && ScreenPlaces.Row(outreachPlace) != 1)
+            {
+                // (Along the same edge as the timeline, which runs nearly from side to side: over or under it.)
+                if (ScreenPlaces.Row(outreachPlace) == 2) outreachFrame.style.paddingBottom = 18f + 100f; else outreachFrame.style.paddingTop = 18f + 100f;
+            }
+            outreachFrame.Add(outreachButton);
+            screen.Add(outreachFrame);
 
         }
 
@@ -479,14 +499,14 @@ namespace Forge.Toolkit
         {
             bool acted = false, onPicture = false;
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (Application.isFocused)
             {
+                // (Whether the window has the focus or not: the click that brings it forward is a visitor's first.)
                 Vector3 mouse = Input.mousePosition;
                 bool held = Input.GetMouseButton(0) || Input.GetMouseButton(1);
                 bool moved = (mouse - lastMouse).sqrMagnitude > 4f;
                 lastMouse = mouse;
                 bool pointer = Input.mouseScrollDelta.sqrMagnitude > 0f || (held && moved) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1);
-                acted = pointer || Input.anyKeyDown;
+                acted = pointer || (Application.isFocused && Input.anyKeyDown);
                 onPicture = pointer && !OverUi(mouse);
             }
 #endif
@@ -496,21 +516,17 @@ namespace Forge.Toolkit
                 if (onPicture && playing) Playing = false;
                 if (!playing && Idle >= idleSeconds) { touchedOnce = false; Playing = true; }
             }
-            if (outreachNote != null)
+            if (outreachButton != null)
             {
-                outreachNote.style.display = outreach ? DisplayStyle.Flex : DisplayStyle.None;
-                if (outreach)
-                {
-                    string text = playing ? "OUTREACH ENABLED" : $"OUTREACH ENABLED  -  YOURS: PLAYS ON BY ITSELF IN {Mathf.CeilToInt(Mathf.Max(0f, idleSeconds - Idle))} S";
-                    if (outreachNote.text != text) outreachNote.text = text;
-                }
+                string text = !outreach ? "OUTREACH OFF" : playing ? "OUTREACH ON" : $"OUTREACH  -  YOURS, ON BY ITSELF IN {Mathf.CeilToInt(Mathf.Max(0f, idleSeconds - Idle))} S";
+                if (outreachButton.text != text) outreachButton.text = text;
             }
         }
 
         protected virtual void Update()
         {
             if (root == null) return;
-            if (builtPanel != panelPlace || builtAccent != accent || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
+            if (builtPanel != panelPlace || builtAccent != accent || builtOutreach != outreachPlace || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
             if (entered != at) Go(at);   // (changed in the Inspector)
             if (panel != null && shownOpen != panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
