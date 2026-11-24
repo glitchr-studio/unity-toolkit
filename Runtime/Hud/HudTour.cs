@@ -94,6 +94,9 @@ namespace Forge.Toolkit
         [Tooltip("Where the timeline sits.")]
         public ScreenPlace timelinePlace = ScreenPlace.Bottom;
         [Tooltip("How wide the step's panel is, in points.")] [Range(280f, 900f)] public float panelWidth = 540f;
+        [Tooltip("Outreach (the tour on a screen at a show, a museum, an open day): it plays by itself, round and round; anyone who clicks, drags or presses a key takes it over and plays with it; untouched for Idle Seconds, it plays by itself again. \"Outreach enabled\" is written over the timeline.")]
+        public bool outreach;
+        [Tooltip("With Outreach: how long untouched before the tour plays by itself again, in seconds.")] [Range(5f, 300f)] public float idleSeconds = 30f;
 
         public abstract IReadOnlyList<TourStep> Steps { get; }
         /// <summary>Sets the scene up for step <paramref name="step"/>.</summary>
@@ -110,6 +113,19 @@ namespace Forge.Toolkit
         public float InStep { get; private set; }
         public bool Playing { get => playing; set { playing = value; Refresh(); } }
         public bool CanStepBack => at > 0;
+        /// <summary>Seconds since someone last clicked, dragged, scrolled or pressed a key (Play only).</summary>
+        public float Idle => Time.unscaledTime - lastTouch;
+        /// <summary>Whether someone is playing with the scene now: touched within <see cref="idleSeconds"/> (a step
+        /// that moves by itself hands it over to the pointer then).</summary>
+        public bool TakenOver => Application.isPlaying && touchedOnce && Idle < idleSeconds;
+        /// <summary>Whether the pointer is over the tour's panel, its timeline or any other picked UI part.</summary>
+        public bool OverUi(Vector2 screen)
+        {
+            if (root?.panel == null) return false;
+            var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            var picked = root.panel.Pick(p);
+            return picked != null && picked.pickingMode == PickingMode.Position;
+        }
         public void Step(int direction) => Go(at + direction);
 
         /// <summary>The panel (for a game that lays its picture out round it).</summary>
@@ -122,10 +138,12 @@ namespace Forge.Toolkit
         Button back, play, on;
         readonly List<Button> marks = new();
         int entered = -1;
+        float lastTouch = -1e6f; bool touchedOnce; Vector3 lastMouse;
+        Label outreachNote;
         ScreenPlace builtPanel, builtTimeline; float builtWidth;
 
         static readonly Color Ink = new(0.94f, 0.94f, 0.93f), Muted = new(0.71f, 0.71f, 0.68f), Accent = new(0.95f, 0.76f, 0.31f);
-        static readonly Color Back = new(0.063f, 0.071f, 0.094f, 0.9f), Edge = new(1f, 1f, 1f, 0.1f), Idle = new(0.19f, 0.21f, 0.26f, 0.75f);
+        static readonly Color Back = new(0.063f, 0.071f, 0.094f, 0.9f), Edge = new(1f, 1f, 1f, 0.1f), Unlit = new(0.19f, 0.21f, 0.26f, 0.75f);
         static readonly Color Done = new(0.27f, 0.25f, 0.17f, 0.8f), Dark = new(0.106f, 0.078f, 0.024f);
 
         /// <summary>Goes to step <paramref name="step"/> (held within the tour).</summary>
@@ -142,6 +160,7 @@ namespace Forge.Toolkit
         {
             root = GetComponent<UIDocument>().rootVisualElement;
             if (root == null) return;
+            if (outreach && Application.isPlaying) playing = true;
             Build();
             Go(at);
         }
@@ -224,9 +243,18 @@ namespace Forge.Toolkit
             }
             timeline.Add(row);
             progress = new VisualElement { pickingMode = PickingMode.Ignore };
+            foreach (var c in ExtraClasses) progress.AddToClassList(c);
             progress.style.position = Position.Absolute; progress.style.height = 3; progress.style.backgroundColor = Dark;
             progress.style.borderTopLeftRadius = progress.style.borderTopRightRadius = progress.style.borderBottomLeftRadius = progress.style.borderBottomRightRadius = 2;
-            timelineFrame.Add(timeline);
+            // "Outreach enabled" over the timeline (under it at the top), and how long until it plays by itself.
+            outreachNote = new Label { pickingMode = PickingMode.Ignore };
+            var os = outreachNote.style;
+            os.fontSize = 13; os.unityFontStyleAndWeight = FontStyle.Bold; os.letterSpacing = 1; os.color = Dark;
+            os.backgroundColor = Accent; Pad(os, 3f, 12f); os.marginBottom = os.marginTop = 6; os.alignSelf = Align.Center;
+            os.borderTopLeftRadius = os.borderTopRightRadius = os.borderBottomLeftRadius = os.borderBottomRightRadius = 10;
+            os.display = DisplayStyle.None;
+            if (ScreenPlaces.Row(timelinePlace) == 0) { timelineFrame.Add(timeline); timelineFrame.Add(outreachNote); }
+            else { timelineFrame.Add(outreachNote); timelineFrame.Add(timeline); }
             screen.Add(timelineFrame);
             screen.Add(progress);
         }
@@ -238,7 +266,7 @@ namespace Forge.Toolkit
             s.width = 40; s.height = 40; s.marginLeft = s.marginRight = 2; Pad(s, 0f, 0f);
             s.borderLeftWidth = s.borderRightWidth = s.borderTopWidth = s.borderBottomWidth = 0;
             s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 8;
-            s.backgroundColor = Idle;
+            s.backgroundColor = Unlit;
             var glyph = new VisualElement { pickingMode = PickingMode.Ignore };
             glyph.style.flexGrow = 1;
             glyph.generateVisualContent += ctx => { var p = ctx.painter2D; p.fillColor = Ink; draw(p, glyph.contentRect); };
@@ -284,12 +312,47 @@ namespace Forge.Toolkit
             for (int i = 0; i < marks.Count; i++)
             {
                 var m = marks[i];
-                m.style.backgroundColor = i == at ? Accent : i < at ? Done : Idle;
+                m.style.backgroundColor = i == at ? Accent : i < at ? Done : Unlit;
                 m.style.color = i == at ? Dark : i < at ? Ink : Muted;
             }
             back?.SetEnabled(CanStepBack);
             play.tooltip = playing ? "Pause" : "Play";
             foreach (var c in play.Children()) c.MarkDirtyRepaint();
+        }
+
+        // Outreach: plays by itself until someone acts on the scene (a click, a drag, the wheel on the picture, not on
+        // the panel or the bar, whose buttons are theirs to press), then is theirs; idle long enough, it plays by
+        // itself again. Any act (a key, a button) counts as someone being there.
+        void Outreach()
+        {
+            bool acted = false, onPicture = false;
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (Application.isFocused)
+            {
+                Vector3 mouse = Input.mousePosition;
+                bool held = Input.GetMouseButton(0) || Input.GetMouseButton(1);
+                bool moved = (mouse - lastMouse).sqrMagnitude > 4f;
+                lastMouse = mouse;
+                bool pointer = Input.mouseScrollDelta.sqrMagnitude > 0f || (held && moved) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1);
+                acted = pointer || Input.anyKeyDown;
+                onPicture = pointer && !OverUi(mouse);
+            }
+#endif
+            if (acted) { lastTouch = Time.unscaledTime; touchedOnce = true; }
+            if (outreach)
+            {
+                if (onPicture && playing) Playing = false;
+                if (!playing && Idle >= idleSeconds) { touchedOnce = false; Playing = true; }
+            }
+            if (outreachNote != null)
+            {
+                outreachNote.style.display = outreach ? DisplayStyle.Flex : DisplayStyle.None;
+                if (outreach)
+                {
+                    string text = playing ? "OUTREACH ENABLED" : $"OUTREACH ENABLED  -  YOURS: PLAYS ON BY ITSELF IN {Mathf.CeilToInt(Mathf.Max(0f, idleSeconds - Idle))} S";
+                    if (outreachNote.text != text) outreachNote.text = text;
+                }
+            }
         }
 
         protected virtual void Update()
@@ -300,6 +363,7 @@ namespace Forge.Toolkit
             if (Application.isPlaying)
             {
                 InStep += Time.unscaledDeltaTime;
+                Outreach();
 #if ENABLE_LEGACY_INPUT_MANAGER
                 if (Application.isFocused)
                 {
@@ -309,7 +373,7 @@ namespace Forge.Toolkit
 #endif
                 if (playing && InStep >= Steps[at].Seconds)
                 {
-                    if (at < Steps.Count - 1) Step(1); else Playing = false;
+                    if (at < Steps.Count - 1) Step(1); else if (outreach) Go(0); else Playing = false;
                 }
             }
             Tick(at, InStep);
@@ -318,7 +382,8 @@ namespace Forge.Toolkit
             {
                 var m = marks[at].worldBound; var o = root.worldBound;
                 bool shown = playing && Application.isPlaying && !float.IsNaN(m.width) && m.width > 0f;
-                progress.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                // (Visibility, not display: a game's HUD that shows and hides its parts by their display left it on.)
+                progress.style.visibility = shown ? Visibility.Visible : Visibility.Hidden;
                 if (shown)
                 {
                     progress.style.left = m.x - o.x + 6f;

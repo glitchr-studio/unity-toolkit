@@ -13,6 +13,11 @@
   or the middle. `ScreenPlaces.Frame` holds a part there by flex alone, in a frame over the whole screen, so a HUD
   that sets its parts' translate (sliding panels aside) does not move it; `Apply` places a part itself. The tour's
   panel and timeline take one each (left and bottom by default).
+- Step tour: Outreach, for a tour on a screen at a show or an open day. It plays by itself, round and round; a
+  click, a drag or the wheel on the picture makes it the visitor's (paused, theirs to play with: `TakenOver`,
+  `Idle`); untouched for Idle Seconds (30 by default) it plays by itself again. "Outreach enabled" stands over the
+  timeline, with the seconds left while a visitor has it. `OverUi` tells a subclass whether the pointer is on the
+  tour's parts. The step's time-left line is hidden by its visibility (a HUD that sets its parts' display left it on).
 - HUD kit: `HudBar.Bare()`, the bar without a frame of its own, its buttons as tall and of the same colours as a
   row of `HudSwitches`, for a HUD whose other controls stand free on the same line.
 - HUD kit: `HudWheel`, the wheel (and two fingers on a trackpad) for a game HUD without Play. Out of Play the Game
