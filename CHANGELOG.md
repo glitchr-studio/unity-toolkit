@@ -18,6 +18,8 @@
   `Idle`); untouched for Idle Seconds (30 by default) it plays by itself again. "Outreach enabled" stands over the
   timeline, with the seconds left while a visitor has it. `OverUi` tells a subclass whether the pointer is on the
   tour's parts. The step's time-left line is hidden by its visibility (a HUD that sets its parts' display left it on).
+- Step tour: the step's panel folds away behind an "i" tab on its side toward the middle of the screen (under or
+  over it for a panel in the middle column); a click opens or closes it, `panelOpen` in the Inspector too.
 - HUD kit: `HudBar.Bare()`, the bar without a frame of its own, its buttons as tall and of the same colours as a
   row of `HudSwitches`, for a HUD whose other controls stand free on the same line.
 - HUD kit: `HudWheel`, the wheel (and two fingers on a trackpad) for a game HUD without Play. Out of Play the Game

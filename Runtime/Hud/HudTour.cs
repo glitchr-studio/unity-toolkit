@@ -94,6 +94,8 @@ namespace Forge.Toolkit
         [Tooltip("Where the timeline sits.")]
         public ScreenPlace timelinePlace = ScreenPlace.Bottom;
         [Tooltip("How wide the step's panel is, in points.")] [Range(280f, 900f)] public float panelWidth = 540f;
+        [Tooltip("The step's panel is open (off: folded away, only its \"i\" tab shown; the tab opens and closes it).")]
+        public bool panelOpen = true;
         [Tooltip("Outreach (the tour on a screen at a show, a museum, an open day): it plays by itself, round and round; anyone who clicks, drags or presses a key takes it over and plays with it; untouched for Idle Seconds, it plays by itself again. \"Outreach enabled\" is written over the timeline.")]
         public bool outreach;
         [Tooltip("With Outreach: how long untouched before the tour plays by itself again, in seconds.")] [Range(5f, 300f)] public float idleSeconds = 30f;
@@ -135,6 +137,17 @@ namespace Forge.Toolkit
 
         VisualElement root, panel, bullets, timeline, progress, buttons;
         Label count, title, code;
+        Button tab;
+
+        // The panel open or folded away (by display: the panel carries the game's kept classes, so a HUD that shows
+        // and hides its parts leaves it alone).
+        void ShowPanel()
+        {
+            if (panel == null || tab == null) return;
+            panel.style.display = panelOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            tab.tooltip = panelOpen ? "Hide the explanation" : "Show the explanation";
+            tab.style.opacity = panelOpen ? 0.85f : 1f;
+        }
         Button back, play, on;
         readonly List<Button> marks = new();
         int entered = -1;
@@ -202,8 +215,33 @@ namespace Forge.Toolkit
             cs.fontSize = 15; cs.whiteSpace = WhiteSpace.Normal; cs.color = new Color(0.81f, 0.89f, 1f); Box(cs, new Color(0f, 0f, 0f, 0.45f), 8f); Pad(cs, 10f, 12f);
             cs.marginTop = 10; cs.marginBottom = 4;
             panel.Add(count); panel.Add(title); panel.Add(bullets); panel.Add(code);
-            panelFrame.Add(panel);
+            // The panel with its tab, an "i" on its side toward the middle of the screen (under or over it when the
+            // panel is in the middle column): a click folds the panel away, leaving the tab, and opens it again.
+            int column = ScreenPlaces.Column(panelPlace), panelRow = ScreenPlaces.Row(panelPlace);
+            bool beside = column != 1;
+            var holder = new VisualElement { pickingMode = PickingMode.Ignore };
+            holder.style.flexDirection = beside ? (column == 2 ? FlexDirection.RowReverse : FlexDirection.Row) : (panelRow == 2 ? FlexDirection.ColumnReverse : FlexDirection.Column);
+            holder.style.alignItems = beside ? Align.FlexStart : Align.Center;
+            holder.style.maxHeight = Length.Percent(100f); holder.style.flexShrink = 1;
+            tab = new Button(() => { panelOpen = !panelOpen; ShowPanel(); }) { focusable = false, text = "i" };
+            foreach (var c in ExtraClasses) tab.AddToClassList(c);
+            var tb = tab.style;
+            tb.width = beside ? 30 : 56; tb.height = beside ? 56 : 30; tb.flexShrink = 0;
+            tb.marginLeft = tb.marginRight = tb.marginTop = tb.marginBottom = 0; Pad(tb, 0f, 0f);
+            tb.marginTop = beside ? 18 : 0;
+            tb.fontSize = 19; tb.unityFontStyleAndWeight = FontStyle.Bold; tb.unityTextAlign = TextAnchor.MiddleCenter; tb.color = Dark;
+            tb.backgroundColor = Accent;
+            tb.borderLeftWidth = tb.borderRightWidth = tb.borderTopWidth = tb.borderBottomWidth = 0;
+            // (Rounded on its free side only, so it reads as a tab of the panel.)
+            float round = 10f;
+            tb.borderTopLeftRadius = (beside ? column == 2 : panelRow == 2) ? round : 0f;
+            tb.borderBottomLeftRadius = (beside ? column == 2 : panelRow == 0) ? round : 0f;
+            tb.borderTopRightRadius = (beside ? column == 0 : panelRow == 2) ? round : 0f;
+            tb.borderBottomRightRadius = (beside ? column == 0 : panelRow == 0) ? round : 0f;
+            holder.Add(panel); holder.Add(tab);
+            panelFrame.Add(holder);
             screen.Add(panelFrame);
+            ShowPanel();
 
             // The timeline: back, play, on, then a mark a step.
             timeline = new VisualElement();
@@ -360,6 +398,7 @@ namespace Forge.Toolkit
             if (root == null) return;
             if (builtPanel != panelPlace || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
             if (entered != at) Go(at);   // (changed in the Inspector)
+            if (panel != null && (panel.style.display.value == DisplayStyle.None) == panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
             {
                 InStep += Time.unscaledDeltaTime;
