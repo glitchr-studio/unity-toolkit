@@ -17,6 +17,8 @@ Features (the package's choice):
   orbit      Runtime/OrbitView.cs (the orbit every Forge camera shares, as numbers: turn, zoom, the camera's or the content's rotation)
   hudkit     Runtime/Hud/HudBar.cs, HudSections.cs, HudParts.cs, HudHandle.cs, HudSwitches.cs, HudWheel.cs (a HUD's bar,
              folding sections, reset and slider marks, handles between blocks, rows of switches, the wheel without Play)
+  tour       Runtime/Hud/HudTour.cs (a scene told in steps for learners: the step's panel, its points and code, a
+             timeline of the steps; HUD parts placed at a corner, an edge or the middle: ScreenPlace)
 A file under Runtime/ is the plugin's runtime code: its copy takes the package's namespace without a closing
 ".Editor" (SimWeaver.Editor: SimWeaver). The toolkit's newer files are in Forge.Toolkit, its older in GlitchArt.Studio:
 a master file is in one of the two.
@@ -47,6 +49,7 @@ FEATURES = {
     "hud": ["Runtime/Hud/HudAttribute.cs", "Runtime/Hud/HudPanel.cs"],
     "orbit": ["Runtime/OrbitView.cs"],
     "hudkit": ["Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs"],
+    "tour": ["Runtime/Hud/HudTour.cs"],
 }
 META = """fileFormatVersion: 2
 guid: {guid}

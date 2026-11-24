@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Step tour (`HudTour`, Runtime/Hud): a scene told in steps for learners, as a video would. A panel with the step's
+  name, its points and its code; a timeline of every step (a click goes to it) led by back, play and on buttons;
+  play goes on by itself, each step for its own time, its time left drawn under its mark; the arrow keys step. A
+  subclass lists its `TourStep`s and sets the scene up for each (`Enter`), moving it every frame if it likes
+  (`Tick`). A game with a bar of its own leaves the buttons out (`OwnButtons`) and can mark the panel and the
+  timeline with classes of its own (`ExtraClasses`). Styled in code: no style sheet needed. Embedded with the new
+  tour feature (embed_features.py and Decouple).
+- `ScreenPlace` and `ScreenPlaces`: where a HUD part sits, chosen in the Inspector: a corner, the middle of an edge,
+  or the middle. `ScreenPlaces.Frame` holds a part there by flex alone, in a frame over the whole screen, so a HUD
+  that sets its parts' translate (sliding panels aside) does not move it; `Apply` places a part itself. The tour's
+  panel and timeline take one each (left and bottom by default).
 - HUD kit: `HudBar.Bare()`, the bar without a frame of its own, its buttons as tall and of the same colours as a
   row of `HudSwitches`, for a HUD whose other controls stand free on the same line.
 - HUD kit: `HudWheel`, the wheel (and two fingers on a trackpad) for a game HUD without Play. Out of Play the Game

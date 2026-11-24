@@ -43,6 +43,7 @@ namespace GlitchArt.Studio
             ["hud"] = new[] { "Runtime/Hud/HudAttribute.cs", "Runtime/Hud/HudPanel.cs" },
             ["orbit"] = new[] { "Runtime/OrbitView.cs" },
             ["hudkit"] = new[] { "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs" },
+            ["tour"] = new[] { "Runtime/Hud/HudTour.cs" },
         };
 
         /// <summary>What each feature is, for the window: its title and what it gives the plugin.</summary>
@@ -55,6 +56,7 @@ namespace GlitchArt.Studio
             ["hud"] = ("HUD", "The [Hud] attribute and the rows it makes in a game's own panel, as the Inspector makes its own: a slider for a [Range], a tick box, a row of buttons for an enum. Runtime code: its copy is in the plugin's runtime namespace."),
             ["orbit"] = ("Orbit", "The orbit every Forge camera shares, as numbers alone (two angles and a distance round a point; what a drag and the wheel do to them; the camera's rotation, or the content's when the camera stays still). Runtime code with no dependency: its copy is in the plugin's runtime namespace."),
             ["hudkit"] = ("HUD kit", "A game HUD's bar (back, play or pause, on, the panels shown or hidden; drawn icons), panels laid out as sections that fold with a summary of what they hold, a reset button and marks on a slider (from Sim Weaver), handles dragged between blocks to resize them, rows of switches (tabs, layers shown or not), and the wheel without Play (handed to the HUD where the pointer is, not taken by the Game view for its Scale). Runtime code: its copy is in the plugin's runtime namespace."),
+            ["tour"] = ("Step tour", "A scene told in steps for learners, as a video would: a panel with the step's name, its points and its code, and a timeline of every step with back, play and on; each step sets the scene up and may move it. Where the panel, the timeline (and any HUD part) sit is chosen in the Inspector: a corner, the middle of an edge, or the middle (ScreenPlace). Runtime code: its copy is in the plugin's runtime namespace."),
         };
 
         /// <summary>The feature's contract: the toolkit classes it replaces, each by the plugin's own copy.</summary>
