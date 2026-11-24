@@ -57,6 +57,26 @@ namespace Forge.Toolkit
         public static Align Across(ScreenPlace place) => Column(place) == 0 ? Align.FlexStart : Column(place) == 1 ? Align.Center : Align.FlexEnd;
     }
 
+    /// <summary>What a tour mark is drawn as.</summary>
+    public enum TourMarkShape { Circle, Box, Arrow, Line, Path }
+
+    /// <summary>
+    /// A mark a tour draws over the scene for the point being read: a dashed (or solid) circle, box, arrow, line or
+    /// path, in the tour's screen space (points: see <see cref="HudTour.ToScreen"/>), with a short label beside it.
+    /// </summary>
+    public struct TourMark
+    {
+        public TourMarkShape Shape;
+        /// <summary>Circle: its middle. Box: one corner. Arrow and Line: from. Path: unused.</summary>
+        public Vector2 A;
+        /// <summary>Box: the other corner. Arrow: where it points. Line: to.</summary>
+        public Vector2 B;
+        public float Radius;
+        public Vector2[] Points;
+        public bool Dashed;
+        public string Label;
+    }
+
     /// <summary>A slider under a step's text: a value of the scene to try, read and set by the tour.</summary>
     public sealed class TourSlider
     {
@@ -140,6 +160,30 @@ namespace Forge.Toolkit
         protected abstract void Enter(int step);
         /// <summary>Moves the scene of step <paramref name="step"/>, <paramref name="t"/> seconds after it began.</summary>
         protected virtual void Tick(int step, float t) { }
+        /// <summary>The marks for the point being read (<paramref name="bullet"/>, -1 for none) of a step, in the
+        /// tour's screen space: drawn over the scene with that point, gone with it (Play only).</summary>
+        protected virtual void Marks(int step, int bullet, List<TourMark> into) { }
+
+        /// <summary>The point being read: each in its share of the step's time (Play only; -1 otherwise). A click on
+        /// a point takes the step's time to it.</summary>
+        public int CurrentBullet => Application.isPlaying && at < Steps.Count && Steps[at].Bullets.Length > 0
+            ? Mathf.Min(Steps[at].Bullets.Length - 1, (int)(Mathf.Clamp01(InStep / Steps[at].Duration) * Steps[at].Bullets.Length)) : -1;
+
+        /// <summary>A world point where the tour draws, through <paramref name="camera"/> (null: behind it).</summary>
+        public Vector2? ToScreen(Camera camera, Vector3 world)
+        {
+            if (camera == null || markLayer == null || markLayer.panel == null) return null;
+            var sp = camera.WorldToScreenPoint(world);
+            if (sp.z <= 0f) return null;
+            return RuntimePanelUtils.ScreenToPanel(markLayer.panel, new Vector2(sp.x, Screen.height - sp.y)) - markLayer.worldBound.position;
+        }
+
+        /// <summary>A point of the screen given in parts of it (0 to 1 from the left and from the top) where the tour draws.</summary>
+        public Vector2 ToScreen(Vector2 part) => markLayer == null ? part : new Vector2(part.x * markLayer.layout.width, part.y * markLayer.layout.height);
+
+        VisualElement markLayer;
+        readonly List<TourMark> marking = new();
+        readonly List<Label> markLabels = new();
         /// <summary>Back, play and on lead the timeline (off: a bar of the game's own drives the tour).</summary>
         protected virtual bool OwnButtons => true;
         /// <summary>Classes put on the panel and the timeline (a game's own: a part its HUD must never hide).</summary>
@@ -266,6 +310,13 @@ namespace Forge.Toolkit
             root.Clear(); marks.Clear();
             builtPanel = panelPlace; builtAccent = accent; builtOutreach = outreachPlace; builtTimeline = timelinePlace; builtWidth = panelWidth;
             var screen = new VisualElement { pickingMode = PickingMode.Ignore };
+            // The marks of the point being read, under the panel and the timeline.
+            markLayer = new VisualElement { pickingMode = PickingMode.Ignore, name = "tour-marks" };
+            markLayer.style.position = Position.Absolute; markLayer.style.left = 0; markLayer.style.right = 0; markLayer.style.top = 0; markLayer.style.bottom = 0;
+            markLayer.generateVisualContent += DrawMarks;
+            // (A game's own classes too: a HUD that shows and hides its parts by their display leaves it to the tour.)
+            foreach (var c in ExtraClasses) markLayer.AddToClassList(c);
+            markLabels.Clear();
             screen.style.position = Position.Absolute; screen.style.left = 0; screen.style.right = 0; screen.style.top = 0; screen.style.bottom = 0;
             root.Add(screen);
 
@@ -324,6 +375,7 @@ namespace Forge.Toolkit
             holder.Add(panel); holder.Add(tab);
             panel.RegisterCallback<GeometryChangedEvent>(_ => { if (!panelOpen) ShowPanel(); });
             panelFrame.Add(holder);
+            screen.Add(markLayer);
             screen.Add(panelFrame);
             ShowPanel();
 
@@ -546,6 +598,103 @@ namespace Forge.Toolkit
             }
         }
 
+        void UpdateMarks()
+        {
+            if (markLayer == null) return;
+            marking.Clear();
+            if (Application.isPlaying) Marks(at, CurrentBullet, marking);
+            markLayer.style.display = marking.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            // Labels: one a mark that has one, beside it (set here, not while drawing).
+            int used = 0;
+            foreach (var m in marking)
+            {
+                if (string.IsNullOrEmpty(m.Label)) continue;
+                if (used == markLabels.Count)
+                {
+                    var l = new Label { pickingMode = PickingMode.Ignore };
+                    var ls = l.style; ls.position = Position.Absolute; ls.fontSize = 15; ls.unityFontStyleAndWeight = FontStyle.Bold; ls.color = Dark;
+                    ls.backgroundColor = Accent; Pad(ls, 2f, 7f);
+                    ls.borderTopLeftRadius = ls.borderTopRightRadius = ls.borderBottomLeftRadius = ls.borderBottomRightRadius = 5;
+                    markLayer.Add(l); markLabels.Add(l);
+                }
+                var label = markLabels[used++];
+                label.text = m.Label; label.style.display = DisplayStyle.Flex;
+                var at2 = m.Shape == TourMarkShape.Circle ? m.A + new Vector2(m.Radius * 0.75f + 6f, -m.Radius * 0.75f - 22f)
+                    : m.Shape == TourMarkShape.Box ? new Vector2(Mathf.Max(m.A.x, m.B.x) + 6f, Mathf.Min(m.A.y, m.B.y) - 4f)
+                    : m.Shape == TourMarkShape.Path && m.Points != null && m.Points.Length > 0 ? m.Points[m.Points.Length * 3 / 10] + new Vector2(8f, -24f)
+                    : m.A + new Vector2(6f, -30f);
+                // (Kept on the screen: a mark running off its edge still has its name in view.)
+                var size = markLayer.layout.size;
+                if (size.x > 0f) { at2.x = Mathf.Clamp(at2.x, 6f, size.x - 220f); at2.y = Mathf.Clamp(at2.y, 6f, size.y - 34f); }
+                label.style.left = at2.x; label.style.top = at2.y;
+            }
+            for (int i = used; i < markLabels.Count; i++) markLabels[i].style.display = DisplayStyle.None;
+            if (marking.Count > 0) markLayer.MarkDirtyRepaint();
+        }
+
+
+        void DrawMarks(MeshGenerationContext ctx)
+        {
+            var p = ctx.painter2D;
+            foreach (var m in marking)
+            {
+                var pts = new List<Vector2>();
+                switch (m.Shape)
+                {
+                    case TourMarkShape.Circle:
+                        for (int i = 0; i <= 72; i++) { float a = i / 72f * Mathf.PI * 2f; pts.Add(m.A + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * m.Radius); }
+                        break;
+                    case TourMarkShape.Box:
+                        pts.Add(m.A); pts.Add(new Vector2(m.B.x, m.A.y)); pts.Add(m.B); pts.Add(new Vector2(m.A.x, m.B.y)); pts.Add(m.A);
+                        break;
+                    case TourMarkShape.Line: case TourMarkShape.Arrow:
+                        for (int i = 0; i <= 24; i++) pts.Add(Vector2.Lerp(m.A, m.B, i / 24f));
+                        break;
+                    case TourMarkShape.Path:
+                        if (m.Points != null) pts.AddRange(m.Points);
+                        break;
+                }
+                Stroke(p, pts, m.Dashed, accent);
+                if (m.Shape == TourMarkShape.Arrow)
+                {
+                    var dir = (m.B - m.A).normalized; var side = new Vector2(-dir.y, dir.x);
+                    p.fillColor = new Color(0f, 0f, 0f, 0.55f);
+                    p.BeginPath(); p.MoveTo(m.B + dir * 2f); p.LineTo(m.B - dir * 20f + side * 11f); p.LineTo(m.B - dir * 20f - side * 11f); p.ClosePath(); p.Fill();
+                    p.fillColor = accent;
+                    p.BeginPath(); p.MoveTo(m.B); p.LineTo(m.B - dir * 17f + side * 9f); p.LineTo(m.B - dir * 17f - side * 9f); p.ClosePath(); p.Fill();
+                }
+            }
+        }
+
+        // A dark edge first, then the mark: it shows on bright and dark ground alike. Dashes of 9 points, gaps of 6.
+        static void Stroke(Painter2D p, List<Vector2> pts, bool dashed, Color colour)
+        {
+            if (pts.Count < 2) return;
+            p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+            p.strokeColor = new Color(0f, 0f, 0f, 0.55f); p.lineWidth = 4.8f; Path(p, pts, dashed);
+            p.strokeColor = colour; p.lineWidth = 2.4f; Path(p, pts, dashed);
+        }
+
+        static void Path(Painter2D p, List<Vector2> pts, bool dashed)
+        {
+            if (!dashed) { p.BeginPath(); p.MoveTo(pts[0]); for (int i = 1; i < pts.Count; i++) p.LineTo(pts[i]); p.Stroke(); return; }
+            float run = 0f; bool on = true; p.BeginPath(); p.MoveTo(pts[0]);
+            for (int i = 1; i < pts.Count; i++)
+            {
+                // (A long segment is cut into dashes along its length.)
+                var a = pts[i - 1]; var b = pts[i]; float len = (b - a).magnitude, done = 0f;
+                while (len - done > 0.01f)
+                {
+                    float left = (on ? 9f : 6f) - run, take = Mathf.Min(left, len - done);
+                    done += take; run += take;
+                    var q = Vector2.Lerp(a, b, done / len);
+                    if (on) p.LineTo(q); else p.MoveTo(q);
+                    if (run >= (on ? 9f : 6f) - 0.01f) { run = 0f; on = !on; }
+                }
+            }
+            p.Stroke();
+        }
+
         protected virtual void Update()
         {
             if (root == null) return;
@@ -569,11 +718,13 @@ namespace Forge.Toolkit
                 }
             }
             Tick(at, InStep);
+            UpdateMarks();
             // The bullets with the time: while the tour plays, each in its share of the step's time, the one being read
             // lit with a larger dot, those to come faint; still (paused, a visitor's), all of them as they are.
             if (bulletRows.Count > 0)
             {
-                bool reading = playing && Application.isPlaying;
+                // (Always in Play, by itself or the visitor's: the point being read leads, and its marks show.)
+                bool reading = Application.isPlaying;
                 int now = reading ? Mathf.Min(bulletRows.Count - 1, (int)(Mathf.Clamp01(InStep / Steps[at].Duration) * bulletRows.Count)) : -1;
                 for (int i = 0; i < bulletRows.Count; i++)
                 {
