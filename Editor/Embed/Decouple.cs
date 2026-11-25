@@ -44,6 +44,7 @@ namespace GlitchArt.Studio
             ["orbit"] = new[] { "Runtime/OrbitView.cs" },
             ["hudkit"] = new[] { "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs" },
             ["tour"] = new[] { "Runtime/Hud/HudTour.cs" },
+            ["playerbar"] = new[] { "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudTour.cs" },
         };
 
         /// <summary>What each feature is, for the window: its title and what it gives the plugin.</summary>
@@ -57,6 +58,7 @@ namespace GlitchArt.Studio
             ["orbit"] = ("Orbit", "The orbit every Forge camera shares, as numbers alone (two angles and a distance round a point; what a drag and the wheel do to them; the camera's rotation, or the content's when the camera stays still). Runtime code with no dependency: its copy is in the plugin's runtime namespace."),
             ["hudkit"] = ("HUD kit", "A game HUD's bar (back, play or pause, on, the panels shown or hidden; drawn icons), panels laid out as sections that fold with a summary of what they hold, a reset button and marks on a slider (from Sim Weaver), handles dragged between blocks to resize them, rows of switches (tabs, layers shown or not), and the wheel without Play (handed to the HUD where the pointer is, not taken by the Game view for its Scale). Runtime code: its copy is in the plugin's runtime namespace."),
             ["tour"] = ("Step tour", "A scene told in steps for learners, as a video would: a panel with the step's name, its points and its code, and a timeline of every step with back, play and on; each step sets the scene up and may move it. Where the panel, the timeline (and any HUD part) sit is chosen in the Inspector: a corner, the middle of an edge, or the middle (ScreenPlace). Runtime code: its copy is in the plugin's runtime namespace."),
+            ["playerbar"] = ("Player bar", "The bar over a game's picture in Play: back, play or pause, on, the camera's best view, Learn (the scene's tour) and the panels shown or hidden; the panels slide in and out by their nearest edge, a Keep box on each; axes under it that show which way the camera looks (2D, 3D or 4D), clicked to look along an axis or to go iso; the camera's place written under it. The game tells it what it has through small interfaces (IHudTransport, IHudView, IHudSpace, IHudViewTurn, IHudLearn). Brings the step tour with it (ScreenPlace). Runtime code: its copy is in the plugin's runtime namespace."),
         };
 
         /// <summary>The feature's contract: the toolkit classes it replaces, each by the plugin's own copy.</summary>
@@ -186,7 +188,7 @@ namespace GlitchArt.Studio
             var unknown = c.Embed.Where(f => !Features.ContainsKey(f)).ToList();
             if (unknown.Count > 0) throw new Exception("Unknown feature(s): " + string.Join(", ", unknown));
             string name = Regex.Match(File.ReadAllText(Path.Combine(packagePath, "package.json")), "\"name\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
-            var files = c.Embed.SelectMany(f => Features[f]).Select(rel => (rel, text: Made(rel, c.Namespace))).ToList();
+            var files = c.Embed.SelectMany(f => Features[f]).Distinct().Select(rel => (rel, text: Made(rel, c.Namespace))).ToList();
             if (c.Embed.Count > 0) files.Add((ConstantsFile, Constants(name, c.Namespace, c.Embed)));
             var written = new List<string>();
             foreach (var (rel, text) in files)

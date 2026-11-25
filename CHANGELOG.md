@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Player bar (`HudPlayerBar`, Runtime/Hud), from Sim Weaver: the bar over a game's picture in Play. Back, play or
+  pause, on (the game's own clock through `IHudTransport`, else Unity's time scale), the camera's best view
+  (`IHudView`), Learn (the scene's tour or lesson, `IHudLearn` and `HudLearn`) and the panels shown or hidden. The
+  panels of the game's HUDs (`IHudScene`) slide out by their nearest edge and back; each has a Keep box; a game's
+  menus stay; the picture can be shifted aside for a side panel (`IHudShiftedView`). Axes under the bar show which
+  way the camera looks and whether the scene is 2D, 3D or 4D (`IHudSpace`); clicked, they look along an axis or go
+  iso (`IHudViewTurn`). The camera's place can be written under it. Placed in the Inspector (`ScreenPlace`). A
+  scene with a HUD and no bar is given one in Play (`AutoBar`: a game's own kind). New embeddable feature
+  playerbar (it brings the step tour, for ScreenPlace); a file two features share is copied once.
 - The tour's mark labels stay in view of what they name: each tries a few places beside its mark (above or below a
   circle, by or inside a box's corners, either end of a line) and takes the first that no picked UI part covers, the
   tour's own panel and timeline or a game's bar alike; kept on the screen as before. A box as wide as the screen had

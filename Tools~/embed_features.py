@@ -50,6 +50,7 @@ FEATURES = {
     "orbit": ["Runtime/OrbitView.cs"],
     "hudkit": ["Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs"],
     "tour": ["Runtime/Hud/HudTour.cs"],
+    "playerbar": ["Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudTour.cs"],
 }
 META = """fileFormatVersion: 2
 guid: {guid}
@@ -149,7 +150,8 @@ def embed(package, namespace=None, features=None, check=False):
     if unknown:
         sys.exit(f"{name}: unknown feature(s) {', '.join(unknown)}; known: {', '.join(FEATURES)}")
     stale = []
-    files = [(rel, made(rel, namespace)) for feature in features for rel in FEATURES[feature]]
+    rels = list(dict.fromkeys(rel for feature in features for rel in FEATURES[feature]))   # (a file two features share, once)
+    files = [(rel, made(rel, namespace)) for rel in rels]
     files.append((CONSTANTS_FILE, constants(name, namespace, features)))
     for rel, want in files:
             path = os.path.join(package, rel)
