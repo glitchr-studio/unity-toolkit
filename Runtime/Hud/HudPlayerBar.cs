@@ -328,7 +328,13 @@ namespace Forge.Toolkit
                 var tools = root.Q(ToolsName); if (tools != null) parts.Add(tools);
                 foreach (var e in parts)
                 {
-                    if (e.ClassListContains(KeepClass) || e.ClassListContains(MenuClass) || e.worldBound.width <= 0f) continue;
+                    // (Kept, or a menu: where it lies, with any slide it had taken off.)
+                    if (e.ClassListContains(KeepClass) || e.ClassListContains(MenuClass))
+                    {
+                        if (pushed.Remove(e)) e.style.translate = own.TryGetValue(e, out var kept) ? kept.Item1 : new StyleTranslate(StyleKeyword.Null);
+                        continue;
+                    }
+                    if (e.worldBound.width <= 0f) continue;
                     pushed.TryGetValue(e, out var had);
                     // (A slide not yet a number, given while the panel was first laid out, is none: it stuck.)
                     if (float.IsNaN(had.x) || float.IsNaN(had.y)) had = Vector2.zero;
@@ -428,7 +434,13 @@ namespace Forge.Toolkit
         // holds it.
         void Hide(VisualElement e, float shown)
         {
-            if (e.ClassListContains(KeepClass)) return;
+            // (Kept now, though hidden before it was: a panel made again is hidden at once and only then given its
+            // Keep box, which kept it hidden for good. Shown again.)
+            if (e.ClassListContains(KeepClass))
+            {
+                if (applied.TryGetValue(e, out float before) && before < 1f) { applied.Remove(e); e.style.opacity = StyleKeyword.Null; e.style.display = StyleKeyword.Null; }
+                return;
+            }
             if (e.Q(className: KeepClass) != null)
             {
                 // (What holds a kept part is itself shown, whatever it was before the part was kept.)
