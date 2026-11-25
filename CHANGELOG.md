@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The tour's mark labels stay in view of what they name: each tries a few places beside its mark (above or below a
+  circle, by or inside a box's corners, either end of a line) and takes the first that no picked UI part covers, the
+  tour's own panel and timeline or a game's bar alike; kept on the screen as before. A box as wide as the screen had
+  its label under the game's bar at the top right; it goes inside the box at the top left now.
 - Step tour (`HudTour`, Runtime/Hud): a scene told in steps for learners, as a video would. A panel with the step's
   name, its points and its code; a timeline of every step (a click goes to it) led by back, play and on buttons;
   play goes on by itself, each step for its own time, its time left drawn under its mark; the arrow keys step. A

@@ -619,19 +619,61 @@ namespace Forge.Toolkit
                 }
                 var label = markLabels[used++];
                 label.text = m.Label; label.style.display = DisplayStyle.Flex;
-                var at2 = m.Shape == TourMarkShape.Circle ? m.A + new Vector2(m.Radius * 0.75f + 6f, -m.Radius * 0.75f - 22f)
-                    : m.Shape == TourMarkShape.Box ? new Vector2(Mathf.Max(m.A.x, m.B.x) + 6f, Mathf.Min(m.A.y, m.B.y) - 4f)
-                    : m.Shape == TourMarkShape.Path && m.Points != null && m.Points.Length > 0 ? m.Points[m.Points.Length * 3 / 10] + new Vector2(8f, -24f)
-                    : m.A + new Vector2(6f, -30f);
-                // (Kept on the screen: a mark running off its edge still has its name in view.)
                 var size = markLayer.layout.size;
-                if (size.x > 0f) { at2.x = Mathf.Clamp(at2.x, 6f, size.x - 220f); at2.y = Mathf.Clamp(at2.y, 6f, size.y - 34f); }
+                var box = label.MeasureTextSize(m.Label, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined) + new Vector2(16f, 6f);
+                var at2 = LabelPlace(m, box, size);
                 label.style.left = at2.x; label.style.top = at2.y;
             }
             for (int i = used; i < markLabels.Count; i++) markLabels[i].style.display = DisplayStyle.None;
             if (marking.Count > 0) markLayer.MarkDirtyRepaint();
         }
 
+
+        /// <summary>Where a mark's label goes: beside the mark, at the first of a few places that no UI covers (the
+        /// tour's panel, its timeline, a game's bar: any picked part of any UI document), kept on the screen.</summary>
+        Vector2 LabelPlace(TourMark m, Vector2 box, Vector2 size)
+        {
+            var places = new List<Vector2>(6);
+            if (m.Shape == TourMarkShape.Circle)
+            {
+                float r = m.Radius * 0.75f;
+                places.Add(m.A + new Vector2(r + 6f, -r - 22f));        // above right (the first choice)
+                places.Add(m.A + new Vector2(r + 6f, r));                // below right
+                places.Add(m.A + new Vector2(-r - 6f - box.x, -r - 22f)); // above left
+                places.Add(m.A + new Vector2(-r - 6f - box.x, r));       // below left
+            }
+            else if (m.Shape == TourMarkShape.Box)
+            {
+                var min = Vector2.Min(m.A, m.B); var max = Vector2.Max(m.A, m.B);
+                places.Add(new Vector2(max.x + 6f, min.y - 4f));          // by the top right corner
+                places.Add(new Vector2(max.x - box.x - 6f, min.y + 6f));  // inside, top right
+                places.Add(new Vector2(min.x + 6f, min.y + 6f));          // inside, top left
+                places.Add(new Vector2(min.x + 6f, max.y - box.y - 6f));  // inside, bottom left
+                places.Add(new Vector2(max.x - box.x - 6f, max.y - box.y - 6f));
+            }
+            else
+            {
+                var p = m.Shape == TourMarkShape.Path && m.Points != null && m.Points.Length > 0 ? m.Points[m.Points.Length * 3 / 10] : m.A;
+                places.Add(p + new Vector2(m.Shape == TourMarkShape.Path ? 8f : 6f, m.Shape == TourMarkShape.Path ? -24f : -30f));
+                places.Add(p + new Vector2(6f, 8f));
+                places.Add(p + new Vector2(-box.x - 6f, -30f));
+                if (m.Shape != TourMarkShape.Path) { places.Add(m.B + new Vector2(6f, -30f)); places.Add(m.B + new Vector2(-box.x - 6f, 8f)); }
+            }
+            Vector2 Keep(Vector2 a) => size.x > 0f ? new Vector2(Mathf.Clamp(a.x, 6f, Mathf.Max(6f, size.x - box.x - 6f)), Mathf.Clamp(a.y, 6f, Mathf.Max(6f, size.y - box.y - 6f))) : a;
+            // (The layer fills the screen: one scale takes its points to the screen's pixels, y up.)
+            float k = size.x > 0f ? Screen.width / size.x : 1f;
+            bool Free(Vector2 a)
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    var q = a + new Vector2(box.x * (i % 3) * 0.5f, box.y * (i / 3) * 0.5f);
+                    if (OverUi(new Vector2(q.x * k, Screen.height - q.y * k))) return false;
+                }
+                return true;
+            }
+            foreach (var p in places) { var a = Keep(p); if (Free(a)) return a; }
+            return Keep(places[0]);
+        }
 
         void DrawMarks(MeshGenerationContext ctx)
         {
