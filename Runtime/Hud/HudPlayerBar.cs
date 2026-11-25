@@ -471,12 +471,17 @@ namespace Forge.Toolkit
                 // (The scene's own controls give way to the lesson, kept ones too: its side panels, its top bar and its
                 // row of controls. What it draws (a picture in a panel of its own, as Sound's wave) stays to be shown.)
                 if (hud.GetComponent<IHudLearn>() == null)
-                    foreach (var cls in LearnHides)
-                        foreach (var part in root.Query(className: cls).ToList())
-                        {
-                            if (learning && hudsHidden.Add(part)) part.style.visibility = Visibility.Hidden;
-                            else if (!learning && hudsHidden.Remove(part)) part.style.visibility = StyleKeyword.Null;
-                        }
+                {
+                    var parts = new List<VisualElement>();
+                    foreach (var cls in LearnHides) parts.AddRange(root.Query(className: cls).ToList());
+                    // (The view tools by their name too: a strip named so and of no class stood beside the lesson.)
+                    var named = root.Q(ToolsName); if (named != null && !parts.Contains(named)) parts.Add(named);
+                    foreach (var part in parts)
+                    {
+                        if (learning && hudsHidden.Add(part)) part.style.visibility = Visibility.Hidden;
+                        else if (!learning && hudsHidden.Remove(part)) part.style.visibility = StyleKeyword.Null;
+                    }
+                }
                 foreach (var screen in root.Query(className: MenuClass).ToList())
                 {
                     if (learning && screen.resolvedStyle.display != DisplayStyle.None) { screen.style.display = DisplayStyle.None; menusHidden.Add(screen); }
@@ -486,6 +491,31 @@ namespace Forge.Toolkit
                 if (!learning && shown != null && shown.resolvedStyle.display != DisplayStyle.None) menu = true;
             }
             if (bar == null && huds.Count > 0 && huds[0].panelSettings != null) Make(huds[0]);
+            // The view tools go with the side panel they stand by: kept with it when it is kept (they slid away from
+            // a kept panel, the only thing the panels button seemed to do), and gone with it otherwise.
+            foreach (var hud in huds)
+            {
+                var root = hud.rootVisualElement;
+                var tools = root?.Q(ToolsName);
+                if (tools == null) continue;
+                var box = root.worldBound;
+                if (box.width <= 0f || box.height <= 0f) continue;
+                // (A side panel kept: a narrow one, as the tools' own panel is (a strip along the top is wide). Measured where the
+                // panel lies, not where the tools are: hidden, they have no size.)
+                bool keep = false;
+                foreach (var panel in root.Query(className: PanelClass).ToList())
+                {
+                    if (panel == tools || !panel.ClassListContains(KeepClass) || panel.ClassListContains(MenuClass)) continue;
+                    var side = panel.worldBound;
+                    if (side.width > 0f && side.width < 0.4f * box.width) { keep = true; break; }
+                }
+                if (tools.ClassListContains(KeepClass) != keep)
+                {
+                    tools.EnableInClassList(KeepClass, keep);
+                    // (Back where it lies, shown, when kept: the slide and the fade it had are taken off.)
+                    if (keep) { pushed.Remove(tools); tools.style.translate = own.TryGetValue(tools, out var mine) ? mine.Item1 : new StyleTranslate(StyleKeyword.Null); applied.Remove(tools); tools.style.opacity = StyleKeyword.Null; tools.style.display = StyleKeyword.Null; }
+                }
+            }
             // Each panel of a HUD has its Keep box: ticked, the panel stays when the others are hidden.
             foreach (var hud in huds)
             {
