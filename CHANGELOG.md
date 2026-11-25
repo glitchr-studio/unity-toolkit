@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The tour, its JSON form and the player bar work together in the toolkit alone:
+  - `HudTour` is the bar's Learn link (`IHudLearn`, with `HudLearn` now in HudTour.cs). Behind Learn, a tour is
+    shown only by the bar's Learn button or by Outreach, sets the scene up only while shown, and opens and
+    closes through `LearnOpens` and `LearnCloses`. `HoldsScene` says whether it is the scene's transport itself.
+  - `HudJsonTour` (Add Component > Forge Toolkit > JSON Tour) is a tour written as JSON alone (`TourFile`): steps,
+    points, code, sliders on the game's fields, actions and marks, all found by name. The values its steps set
+    are noted when it opens and put back when it closes (`NoteScene`, `PutSceneBack`). Components on DontSave
+    objects are found too.
+  - `HudPlayerBar` builds its buttons with `HudBar`, which takes a game's own buttons before its panels button
+    (`Insert`, `Light`) and draws the camera and the book (`CameraIcon`, `BookIcon`).
+  - The tour and playerbar features carry the same five files.
+  - Tests: HudTourTests (10).
+  - Sample: Step Tour.
+  - README: HUD, Player bar, Step tour and Embedding.
 - Player bar (`HudPlayerBar`, Runtime/Hud), from Sim Weaver: the bar over a game's picture in Play. Back, play or
   pause, on (the game's own clock through `IHudTransport`, else Unity's time scale), the camera's best view
   (`IHudView`), Learn (the scene's tour or lesson, `IHudLearn` and `HudLearn`) and the panels shown or hidden. The

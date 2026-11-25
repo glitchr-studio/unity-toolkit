@@ -125,6 +125,37 @@ namespace Forge.Toolkit
     }
 
     /// <summary>
+    /// A scene's step-by-step teaching, shown by the bar's Learn button: a tour (a <see cref="HudTour"/> over the
+    /// scene) or a lesson of the scene's own. Registered while enabled (<see cref="HudLearn.Current"/>).
+    /// </summary>
+    public interface IHudLearn
+    {
+        /// <summary>Shown now (the scene's own panels hidden meanwhile).</summary>
+        bool Learning { get; set; }
+        /// <summary>Learn leaves the scene's panels shown (its pictures are in them) and hides only its controls.</summary>
+        bool KeepsPanels => false;
+        /// <summary>A lesson with a transport, a view and axes of its own: the bar takes them only while it is shown
+        /// (a tour over the scene drives the scene's own: no).</summary>
+        bool HoldsScene => true;
+    }
+
+    /// <summary>
+    /// A scene that teaches through its own guide (its pages are its steps, always shown): it needs no tour and
+    /// the bar shows no Learn button for it.
+    /// </summary>
+    public interface IHudGuide { }
+
+    /// <summary>The open scene's teaching, if it has one.</summary>
+    public static class HudLearn
+    {
+        public static IHudLearn Current { get; private set; }
+        /// <summary>Whether the scene is being taught now (a scene's own controls give way to the lesson).</summary>
+        public static bool Active => Current != null && Current.Learning;
+        public static void Register(IHudLearn learn) => Current = learn;
+        public static void Unregister(IHudLearn learn) { if (Current == learn) Current = null; }
+    }
+
+    /// <summary>
     /// A scene told in steps, as a video would, for learners: a panel with the step's name, its points and its code,
     /// and a timeline with every step, the one shown lit; each step sets the scene up (<see cref="Enter"/>) and may
     /// move it every frame (<see cref="Tick"/>, with the seconds since the step began). Back, play and on buttons
@@ -134,7 +165,7 @@ namespace Forge.Toolkit
     /// no style sheet needed.
     /// </summary>
     [RequireComponent(typeof(UIDocument)), ExecuteAlways]
-    public abstract class HudTour : MonoBehaviour
+    public abstract class HudTour : MonoBehaviour, IHudLearn
     {
         [Tooltip("The step shown (from 0).")]
         [SerializeField] int at;
@@ -154,6 +185,31 @@ namespace Forge.Toolkit
         [Tooltip("Where the Outreach button sits (it says on, off, or how long a visitor still has the tour).")]
         public ScreenPlace outreachPlace = ScreenPlace.BottomRight;
         [Tooltip("With Outreach: how long untouched before the tour plays by itself again, in seconds.")] [Range(5f, 300f)] public float idleSeconds = 30f;
+        [Tooltip("Shown by the player bar's Learn button (and by Outreach), hidden otherwise; the scene's panels give way to it meanwhile. Off: always shown.")]
+        public bool behindLearn;
+        [Tooltip("With Behind Learn: the tour is shown now (the bar's Learn button).")]
+        [SerializeField] bool learning;
+
+        /// <summary>Shown now: always, or, behind Learn, while the bar's Learn button (or Outreach) has it shown.
+        /// A step sets the scene up only while the tour is shown.</summary>
+        public bool Learning
+        {
+            get => !behindLearn || learning || outreach;
+            set { learning = value; if (!value) outreach = false; ShowTour(); }
+        }
+        /// <summary>Learn leaves the scene's panels shown (its pictures are in them) and hides only its controls.</summary>
+        public virtual bool KeepsPanels => false;
+        /// <summary>A tour drives the scene's own transport and view (false); a lesson that is the scene's transport
+        /// and view itself says true, and the bar takes them only while it is shown.</summary>
+        public virtual bool HoldsScene => false;
+        /// <summary>The tour has just been shown (behind Learn): it opens at its step. The scene's values it may set
+        /// can be noted here, to be put back in <see cref="LearnCloses"/>.</summary>
+        protected virtual void LearnOpens() => Go(at);
+        /// <summary>The tour has just been hidden (behind Learn).</summary>
+        protected virtual void LearnCloses() { }
+        bool wasLearning;
+
+        void ShowTour() { if (root != null) root.style.display = Learning ? DisplayStyle.Flex : DisplayStyle.None; }
 
         public abstract IReadOnlyList<TourStep> Steps { get; }
         /// <summary>Sets the scene up for step <paramref name="step"/>.</summary>
@@ -273,7 +329,8 @@ namespace Forge.Toolkit
             at = Mathf.Clamp(step, 0, Steps.Count - 1);
             InStep = 0f;
             entered = at;
-            Enter(at);
+            // (Behind Learn, the scene is the visitor's while the tour is hidden: set up only when it is shown.)
+            if (Learning) Enter(at);
             Refresh();
         }
 
@@ -282,6 +339,9 @@ namespace Forge.Toolkit
         protected virtual void OnDisable()
         {
             if (Application.isPlaying) Application.runInBackground = hadBackground;
+            // (Behind Learn and shown: closed, so what it changed is given back.)
+            if (Application.isPlaying && behindLearn && wasLearning) { wasLearning = false; LearnCloses(); }
+            HudLearn.Unregister(this);
         }
 
         protected virtual void OnEnable()
@@ -292,7 +352,10 @@ namespace Forge.Toolkit
             // A tour on a screen goes on while another window has the focus (Unity stops a game otherwise).
             if (Application.isPlaying) { hadBackground = Application.runInBackground; Application.runInBackground = true; }
             Build();
+            if (behindLearn) HudLearn.Register(this);
+            wasLearning = Learning;
             Go(at);
+            ShowTour();
         }
 
         static void Box(IStyle s, Color fill, float radius)
@@ -742,6 +805,10 @@ namespace Forge.Toolkit
             if (root == null) return;
             if (builtPanel != panelPlace || builtAccent != accent || builtOutreach != outreachPlace || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
             if (entered != at) Go(at);   // (changed in the Inspector)
+            // Shown or hidden now (the bar's Learn button, Outreach switched on): opened at its step, or closed.
+            bool shownNow = Learning;
+            if (shownNow != wasLearning) { wasLearning = shownNow; if (Application.isPlaying) { if (shownNow) LearnOpens(); else LearnCloses(); } }
+            if ((root.style.display == DisplayStyle.None) == shownNow) ShowTour();
             if (panel != null && shownOpen != panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
             {

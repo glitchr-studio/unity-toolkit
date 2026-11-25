@@ -106,6 +106,19 @@ namespace Forge.Toolkit
 
         void Tint(Button b, bool on) { b.style.backgroundColor = on ? lit : idle; }
 
+        /// <summary>A button of the game's own on the bar, drawn as the others are, put before the panels button
+        /// (at the end where there is none): the player bar's camera and Learn buttons.</summary>
+        public Button Insert(string name, string tip, Action click, Action<Painter2D, Rect> draw)
+        {
+            var b = Icon(name, tip, click, draw);
+            b.style.backgroundColor = idle;
+            if (panels != null) Insert(IndexOf(panels), b); else Add(b);
+            return b;
+        }
+
+        /// <summary>Lights a button of the bar (one put there by <see cref="Insert"/>), or not.</summary>
+        public void Light(Button b, bool on) => Tint(b, on);
+
         static Button Icon(string name, string tip, Action click, Action<Painter2D, Rect> draw)
         {
             var b = new Button(click) { name = name, tooltip = tip, focusable = false, text = "" };
@@ -140,6 +153,35 @@ namespace Forge.Toolkit
             p.MoveTo(c + new Vector2(-width * h * 0.5f, -0.26f * h)); p.LineTo(c + new Vector2(width * h * 0.5f, -0.26f * h));
             p.LineTo(c + new Vector2(width * h * 0.5f, 0.26f * h)); p.LineTo(c + new Vector2(-width * h * 0.5f, 0.26f * h));
             p.ClosePath(); p.Fill();
+        }
+
+        /// <summary>A camera: a body, a lens, a finder (the player bar's best view).</summary>
+        public static void CameraIcon(Painter2D p, Rect r)
+        {
+            float h = r.height; var c = r.center + new Vector2(0f, 0.03f * h); float w = 0.38f * h, t = 0.22f * h;
+            p.BeginPath();
+            p.MoveTo(c + new Vector2(-w, -t)); p.LineTo(c + new Vector2(-0.18f * h, -t)); p.LineTo(c + new Vector2(-0.1f * h, -t - 0.1f * h)); p.LineTo(c + new Vector2(0.1f * h, -t - 0.1f * h));
+            p.LineTo(c + new Vector2(0.18f * h, -t)); p.LineTo(c + new Vector2(w, -t)); p.LineTo(c + new Vector2(w, t)); p.LineTo(c + new Vector2(-w, t));
+            p.ClosePath(); p.Fill();
+            p.fillColor = Idle;
+            p.BeginPath(); p.Arc(c, 0.13f * h, 0f, 360f); p.Fill();
+            p.fillColor = Ink;
+        }
+
+        /// <summary>An open book: two pages from a spine (the player bar's Learn).</summary>
+        public static void BookIcon(Painter2D p, Rect r)
+        {
+            float h = r.height; var c = r.center + new Vector2(0f, 0.02f * h); float w = 0.36f * h, t = 0.22f * h;
+            p.lineWidth = 1.6f; p.lineJoin = LineJoin.Round;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                p.BeginPath();
+                p.MoveTo(c + new Vector2(0f, -t + 0.03f * h));
+                p.LineTo(c + new Vector2(side * w * 0.45f, -t - 0.04f * h)); p.LineTo(c + new Vector2(side * w, -t + 0.01f * h));
+                p.LineTo(c + new Vector2(side * w, t)); p.LineTo(c + new Vector2(side * w * 0.45f, t - 0.05f * h)); p.LineTo(c + new Vector2(0f, t + 0.02f * h));
+                p.ClosePath(); p.Stroke();
+            }
+            p.BeginPath(); p.MoveTo(c + new Vector2(0f, -t + 0.03f * h)); p.LineTo(c + new Vector2(0f, t + 0.02f * h)); p.Stroke();
         }
 
         // A panel at the side of a frame: the HUD.

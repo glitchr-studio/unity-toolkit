@@ -88,7 +88,7 @@ namespace Forge.Toolkit
         bool paused; float scaleBefore = 1f; int stepFrame = -1;
         /// <summary>The bar's own document, once made (null before).</summary>
         public UIDocument Document => bar;
-        UIDocument bar; VisualElement strip; Button back, play, on, eye, best, learn; bool hudBeforeLearn; readonly HashSet<VisualElement> menusHidden = new(), hudsHidden = new();
+        UIDocument bar; HudBar strip; Button best, learn; bool hudBeforeLearn; readonly HashSet<VisualElement> menusHidden = new(), hudsHidden = new();
         /// <summary>The classes of a HUD's controls, hidden while the scene's tour or lesson is shown.</summary>
         public static readonly string[] LearnHides = { "side", "topbar", "controls", "view-tools" }; Label position; IHudView view; VisualElement axes, dock; ScreenPlace docked; readonly Label[] axisNames = new Label[4]; Label dimensions; IHudSpace space; readonly List<MonoBehaviour> spaces = new(), turners = new(); readonly Vector3[] axisAt = new Vector3[4]; int axisCount; Vector4 axesDrawnFor;
         float shown, since, aside; double nextLook; bool menu;
@@ -254,10 +254,7 @@ namespace Forge.Toolkit
             if (strip != null)
             {
                 strip.style.display = showBar ? DisplayStyle.Flex : DisplayStyle.None;
-                bool playing = Playing;
-                if (play.userData is bool p ? p != playing : true) { play.userData = playing; play.tooltip = playing ? "Pause" : "Play"; play.MarkDirtyRepaint(); foreach (var c in play.Children()) c.MarkDirtyRepaint(); }
-                if (eye.userData is bool h ? h != HudShown : true) { eye.userData = HudShown; eye.tooltip = HudShown ? "Hide the panels" : "Show the panels"; eye.EnableInClassList("on", HudShown); Tint(eye, HudShown); foreach (var c in eye.Children()) c.MarkDirtyRepaint(); }
-                back.SetEnabled(CanStepBack);
+                strip.Refresh();
                 best.style.display = view != null ? DisplayStyle.Flex : DisplayStyle.None;
                 // Learn: shown where the scene has a tour; lit while the tour is shown (Outreach shows it too).
                 var tour = HudLearn.Current;
@@ -265,7 +262,7 @@ namespace Forge.Toolkit
                 bool learning = tour != null && tour.Learning;
                 if (learn.userData is bool was ? was != learning : true)
                 {
-                    learn.userData = learning; Tint(learn, learning);
+                    learn.userData = learning; strip.Light(learn, learning);
                     learn.tooltip = learning ? "Back to the scene" : "Learn: how this scene was built, step by step";
                     // (Outreach turned on from the tour: the scene's panels go as they would for Learn.)
                     if (learning && HudShown && !tour.KeepsPanels) { hudBeforeLearn = true; HudShown = false; }
@@ -524,23 +521,11 @@ namespace Forge.Toolkit
             var root = bar.rootVisualElement;
             root.pickingMode = PickingMode.Ignore;
             root.style.position = Position.Absolute; root.style.left = 0; root.style.right = 0; root.style.top = 0; root.style.bottom = 0;
-            strip = new VisualElement { name = BarClass };
+            // (The toolkit's bar: back, play or pause, on, and the panels; the camera and Learn put before the panels.)
+            strip = new HudBar(() => Step(-1), () => Playing, () => Playing = !Playing, () => Step(1), () => HudShown, () => { HudShown = !HudShown; since = delay; }, () => CanStepBack);
             strip.AddToClassList(BarClass);
-            var s = strip.style;
-            s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
-            s.paddingLeft = s.paddingRight = 6; s.paddingTop = s.paddingBottom = 6;
-            s.backgroundColor = new Color(0.06f, 0.07f, 0.09f, 0.82f);
-            s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 12;
-            s.borderLeftWidth = s.borderRightWidth = s.borderTopWidth = s.borderBottomWidth = 1;
-            s.borderLeftColor = s.borderRightColor = s.borderTopColor = s.borderBottomColor = new Color(1f, 1f, 1f, 0.12f);
-            back = Icon("back", "Step back", () => Step(-1), (p, r) => { Bar(p, r, -0.34f); Triangle(p, r, 0.1f, -1f); });
-            play = Icon("play", "Pause", () => Playing = !Playing, (p, r) => { if (Playing) { Bar(p, r, -0.2f, 0.16f); Bar(p, r, 0.2f, 0.16f); } else Triangle(p, r, 0.04f, 1f, 0.36f); });
-            on = Icon("on", "Step on", () => Step(1), (p, r) => { Triangle(p, r, -0.1f, 1f); Bar(p, r, 0.34f); });
-            var gap = new VisualElement(); gap.style.width = 1; gap.style.height = 22; gap.style.marginLeft = gap.style.marginRight = 6; gap.style.backgroundColor = new Color(1f, 1f, 1f, 0.16f);
-            eye = Icon("hud", "Show the panels", () => { HudShown = !HudShown; since = delay; }, Panels);
-            best = Icon("view", "Best view: the camera back where the scene is best seen from", () => view?.BestView(), CameraIcon);
-            learn = Icon("learn", "Learn: how this scene was built, step by step", ToggleLearn, BookIcon);
-            strip.Add(back); strip.Add(play); strip.Add(on); strip.Add(gap); strip.Add(best); strip.Add(learn); strip.Add(eye);
+            best = strip.Insert("view", "Best view: the camera back where the scene is best seen from", () => view?.BestView(), HudBar.CameraIcon);
+            learn = strip.Insert("learn", "Learn: how this scene was built, step by step", ToggleLearn, HudBar.BookIcon);
             position = new Label("") { pickingMode = PickingMode.Ignore };
             var ps = position.style;
             ps.marginTop = ps.marginBottom = 6; ps.marginLeft = ps.marginRight = 4; ps.fontSize = 13; ps.color = new Color(1f, 1f, 1f, 0.8f); ps.unityTextAlign = TextAnchor.UpperRight;
@@ -780,45 +765,6 @@ namespace Forge.Toolkit
             }
         }
 
-        static readonly Color Ink = new(1f, 1f, 1f, 0.9f), Idle = new(0.19f, 0.21f, 0.26f, 0.95f), Lit = new(0.36f, 0.42f, 0.53f, 1f);
-
-        static void Tint(Button b, bool on) => b.style.backgroundColor = on ? Lit : Idle;
-
-        Button Icon(string name, string tip, Action click, Action<Painter2D, Rect> draw)
-        {
-            var b = new Button(click) { name = name, tooltip = tip, focusable = false, text = "" };
-            var s = b.style;
-            s.width = 40; s.height = 34; s.marginLeft = s.marginRight = 2; s.marginTop = s.marginBottom = 0;
-            s.paddingLeft = s.paddingRight = s.paddingTop = s.paddingBottom = 0;
-            s.borderLeftWidth = s.borderRightWidth = s.borderTopWidth = s.borderBottomWidth = 0;
-            s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 8;
-            s.backgroundColor = Idle;
-            var glyph = new VisualElement { pickingMode = PickingMode.Ignore };
-            glyph.style.flexGrow = 1;
-            glyph.generateVisualContent += ctx => { var p = ctx.painter2D; p.fillColor = Ink; p.strokeColor = Ink; draw(p, glyph.contentRect); };
-            b.Add(glyph);
-            return b;
-        }
-
-        // The drawings, in parts of the button's height round its middle.
-        static void Triangle(Painter2D p, Rect r, float at, float way, float size = 0.26f)
-        {
-            float h = r.height; var c = r.center + new Vector2(at * h, 0f);
-            p.BeginPath();
-            p.MoveTo(c + new Vector2(-way * size * h * 0.8f, -size * h));
-            p.LineTo(c + new Vector2(way * size * h, 0f));
-            p.LineTo(c + new Vector2(-way * size * h * 0.8f, size * h));
-            p.ClosePath(); p.Fill();
-        }
-
-        static void Bar(Painter2D p, Rect r, float at, float width = 0.1f)
-        {
-            float h = r.height; var c = r.center + new Vector2(at * h, 0f);
-            p.BeginPath();
-            p.MoveTo(c + new Vector2(-width * h * 0.5f, -0.26f * h)); p.LineTo(c + new Vector2(width * h * 0.5f, -0.26f * h));
-            p.LineTo(c + new Vector2(width * h * 0.5f, 0.26f * h)); p.LineTo(c + new Vector2(-width * h * 0.5f, 0.26f * h));
-            p.ClosePath(); p.Fill();
-        }
 
         /// <summary>A camera's place and facing as the bar writes them: metres, then degrees left or right of
         /// north (+z) and up or down.</summary>
@@ -828,20 +774,7 @@ namespace Forge.Toolkit
             return $"Camera  x {at.x:0.0}  y {at.y:0.0}  z {at.z:0.0} m   turned {yaw:0} deg, {(pitch >= 0f ? "up" : "down")} {Mathf.Abs(pitch):0} deg";
         }
 
-        // A camera: a body, a lens, a finder.
-        static void CameraIcon(Painter2D p, Rect r)
-        {
-            float h = r.height; var c = r.center + new Vector2(0f, 0.03f * h); float w = 0.38f * h, t = 0.22f * h;
-            p.BeginPath();
-            p.MoveTo(c + new Vector2(-w, -t)); p.LineTo(c + new Vector2(-0.18f * h, -t)); p.LineTo(c + new Vector2(-0.1f * h, -t - 0.1f * h)); p.LineTo(c + new Vector2(0.1f * h, -t - 0.1f * h));
-            p.LineTo(c + new Vector2(0.18f * h, -t)); p.LineTo(c + new Vector2(w, -t)); p.LineTo(c + new Vector2(w, t)); p.LineTo(c + new Vector2(-w, t));
-            p.ClosePath(); p.Fill();
-            p.fillColor = Idle;
-            p.BeginPath(); p.Arc(c, 0.13f * h, 0f, 360f); p.Fill();
-            p.fillColor = Ink;
-        }
 
-        // A panel at the left of a frame: the HUD.
         // Learn: the scene's panels give way to its tour, and come back as they were.
         void ToggleLearn()
         {
@@ -856,33 +789,7 @@ namespace Forge.Toolkit
             Look();   // (the menus at once, not at the next look)
         }
 
-        // An open book: two pages from a spine.
-        static void BookIcon(Painter2D p, Rect r)
-        {
-            float h = r.height; var c = r.center + new Vector2(0f, 0.02f * h); float w = 0.36f * h, t = 0.22f * h;
-            p.lineWidth = 1.6f; p.lineJoin = LineJoin.Round;
-            foreach (float side in new[] { -1f, 1f })
-            {
-                p.BeginPath();
-                p.MoveTo(c + new Vector2(0f, -t + 0.03f * h));
-                p.LineTo(c + new Vector2(side * w * 0.45f, -t - 0.04f * h)); p.LineTo(c + new Vector2(side * w, -t + 0.01f * h));
-                p.LineTo(c + new Vector2(side * w, t)); p.LineTo(c + new Vector2(side * w * 0.45f, t - 0.05f * h)); p.LineTo(c + new Vector2(0f, t + 0.02f * h));
-                p.ClosePath(); p.Stroke();
-            }
-            p.BeginPath(); p.MoveTo(c + new Vector2(0f, -t + 0.03f * h)); p.LineTo(c + new Vector2(0f, t + 0.02f * h)); p.Stroke();
-        }
 
-        static void Panels(Painter2D p, Rect r)
-        {
-            float h = r.height; var c = r.center; float w = 0.42f * h, t = 0.27f * h;
-            p.lineWidth = 1.6f;
-            p.BeginPath();
-            p.MoveTo(c + new Vector2(-w, -t)); p.LineTo(c + new Vector2(w, -t)); p.LineTo(c + new Vector2(w, t)); p.LineTo(c + new Vector2(-w, t));
-            p.ClosePath(); p.Stroke();
-            p.BeginPath();
-            p.MoveTo(c + new Vector2(-w, -t)); p.LineTo(c + new Vector2(-w * 0.3f, -t)); p.LineTo(c + new Vector2(-w * 0.3f, t)); p.LineTo(c + new Vector2(-w, t));
-            p.ClosePath(); p.Fill();
-        }
     }
 
     /// <summary>A game's HUD (a UI document with its panels): the player bar shows and hides its panels, and a scene
@@ -918,34 +825,4 @@ namespace Forge.Toolkit
         bool Iso { get; set; }
     }
 
-    /// <summary>
-    /// A scene's step-by-step teaching, shown by the bar's Learn button: a tour (a <see cref="HudTour"/> over the
-    /// scene) or a lesson of the scene's own. Registered while enabled (<see cref="HudLearn.Current"/>).
-    /// </summary>
-    public interface IHudLearn
-    {
-        /// <summary>Shown now (the scene's own panels hidden meanwhile).</summary>
-        bool Learning { get; set; }
-        /// <summary>Learn leaves the scene's panels shown (its pictures are in them) and hides only its controls.</summary>
-        bool KeepsPanels => false;
-        /// <summary>A lesson with a transport, a view and axes of its own: the bar takes them only while it is shown
-        /// (a tour over the scene drives the scene's own: no).</summary>
-        bool HoldsScene => true;
-    }
-
-    /// <summary>
-    /// A scene that teaches through its own guide (its pages are its steps, always shown): it needs no tour and
-    /// the bar shows no Learn button for it.
-    /// </summary>
-    public interface IHudGuide { }
-
-    /// <summary>The open scene's teaching, if it has one.</summary>
-    public static class HudLearn
-    {
-        public static IHudLearn Current { get; private set; }
-        /// <summary>Whether the scene is being taught now (a scene's own controls give way to the lesson).</summary>
-        public static bool Active => Current != null && Current.Learning;
-        public static void Register(IHudLearn learn) => Current = learn;
-        public static void Unregister(IHudLearn learn) { if (Current == learn) Current = null; }
-    }
 }

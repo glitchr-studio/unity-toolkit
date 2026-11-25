@@ -1,0 +1,44 @@
+{
+  "steps": [
+    {
+      "title": "A cube that turns",
+      "shortTitle": "Cube",
+      "bullets": [
+        "The scene is a cube and a script, SpinnerDemo, that turns it a little every frame.",
+        "The bar at the top right plays and pauses it: the script is the bar's transport (IHudTransport)."
+      ],
+      "code": "cube.Rotate(0f, speed * Time.deltaTime, 0f, Space.World);",
+      "marks": [
+        { "bullet": 0, "shape": "circle", "target": "Cube", "label": "the cube" }
+      ]
+    },
+    {
+      "title": "Its speed, by name",
+      "shortTitle": "Speed",
+      "bullets": [
+        "This slider moves the script's speed field. The tour found it by the names in its JSON file: no code.",
+        "Leave the tour and the speed is put back as it was."
+      ],
+      "sliders": [
+        { "label": "Speed (deg/s)", "component": "SpinnerDemo", "field": "speed", "min": 0, "max": 360 }
+      ],
+      "marks": [
+        { "bullet": 0, "shape": "box", "target": "Cube", "label": "turns faster or slower" }
+      ]
+    },
+    {
+      "title": "A step sets the scene up",
+      "shortTitle": "Actions",
+      "bullets": [
+        "Opening this step called the script's ResetTurn method: the cube is back where it started.",
+        "A step can also set a field or a property, as the bar's Playing."
+      ],
+      "actions": [
+        { "component": "SpinnerDemo", "method": "ResetTurn" }
+      ],
+      "marks": [
+        { "bullet": 0, "shape": "circle", "target": "Cube", "label": "turned back" }
+      ]
+    }
+  ]
+}
