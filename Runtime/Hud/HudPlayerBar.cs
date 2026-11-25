@@ -181,6 +181,8 @@ namespace Forge.Toolkit
             // (Each frame from the lens as the camera has it: a HUD may change its field of view or its size.)
             cam.ResetProjectionMatrix();
             var p = cam.projectionMatrix;
+            // (A camera not yet drawn can give the identity: shifted and set, it would stay, and draw nothing.)
+            if (p.isIdentity || float.IsNaN(p.m00)) return;
             p.SetRow(0, p.GetRow(0) + by * p.GetRow(3));
             cam.projectionMatrix = p;
             shifted = cam;

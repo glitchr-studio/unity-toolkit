@@ -809,6 +809,8 @@ namespace Forge.Toolkit
             bool shownNow = Learning;
             if (shownNow != wasLearning) { wasLearning = shownNow; if (Application.isPlaying) { if (shownNow) LearnOpens(); else LearnCloses(); } }
             if ((root.style.display == DisplayStyle.None) == shownNow) ShowTour();
+            // (Hidden behind Learn, the scene is the visitor's: no steps, no keys, no Tick moving its camera.)
+            if (!shownNow) return;
             if (panel != null && shownOpen != panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
             {
