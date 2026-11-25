@@ -81,7 +81,9 @@ namespace GlitchArt.Studio
         static void Repaint()
         {
 #if UNITY_6000_3_OR_NEWER
-            MainToolbar.Refresh(MutePath);
+            // The speaker changed on the button there: rebuilt by the toolbar, it would come in the toolbar's plain
+            // style, another width, until styled again, and the bar would jump.
+            if (!SetIcon()) MainToolbar.Refresh(MutePath);
 #endif
         }
 
@@ -93,8 +95,24 @@ namespace GlitchArt.Studio
         {
             // Unity's speaker, as on the Scene view's bar: crossed and pressed while the game is muted.
             EditorApplication.delayCall += Style; // the element is built after this returns
-            var icon = EditorGUIUtility.IconContent(Muted ? "SceneViewAudio" : "SceneViewAudio On").image as Texture2D;
-            return new MainToolbarToggle(new MainToolbarContent(icon, "Mute: the game makes no sound (the Game view's Mute Audio)."), Muted, on => Muted = on);
+            return new MainToolbarToggle(new MainToolbarContent(Speaker(), "Mute: the game makes no sound (the Game view's Mute Audio)."), Muted, on => Muted = on);
+        }
+
+        static Texture2D Speaker() => EditorGUIUtility.IconContent(Muted ? "SceneViewAudio" : "SceneViewAudio On").image as Texture2D;
+
+        /// <summary>Shows the speaker for the game's sound now, and the button pressed while muted, on the button there; false when there is none.</summary>
+        static bool SetIcon()
+        {
+            try
+            {
+                var toggle = FastPlay.Root(FastPlay.FindOverlay(MutePath))?.Q<Toggle>();
+                var image = toggle?.Q<Image>();
+                if (image == null) return false;
+                image.image = Speaker();
+                toggle.SetValueWithoutNotify(Muted);
+                return true;
+            }
+            catch (System.Exception) { return false; }
         }
 
         [MainToolbarElement(VolumePath, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 11)]

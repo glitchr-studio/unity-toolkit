@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The game's resolution in the editor's toolbar (`GameResolution`, Unity 6000.3 and newer): one button right of the
+  Scene camera's, showing what the Game view renders at (Window, 720p, 1080p, 1440p, 4K) and choosing another, in
+  every Game view open; the Game view's own menu changing it, the button follows. 720p is added to the Game view's
+  sizes when it is not there.
+- Mute no longer makes the bar jump: the speaker is changed on the button there, not on one the toolbar builds again
+  (which came in the toolbar's plain style, another width, for up to half a second).
+
 - The tour, its JSON form and the player bar work together in the toolkit alone:
   - `HudTour` is the bar's Learn link (`IHudLearn`, with `HudLearn` now in HudTour.cs). Behind Learn, a tour is
     shown only by the bar's Learn button or by Outreach, sets the scene up only while shown, and opens and
