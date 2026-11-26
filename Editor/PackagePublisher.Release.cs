@@ -13,7 +13,11 @@
 //         "exclude": ["Samples/Heavy/"],                             more .publishignore lines for this package
 //         "keepAsSource": [] }                                       assemblies shipped as source in a compiled form
 //     ],
-//     "exclude": ["*.psd", "Docs~/"],             .publishignore lines for every package
+//     "assets": ["Assets/Scenes"],                project folders shipped as they are beside the packages (demos the
+//                                                 customer may import or leave out), with their .meta files; unitypackage only
+//     "assetsNeed": ["com.unity.ugui@2.0.0"],     packages those folders use (name@version, Unity's or public), added to
+//                                                 the manifest Unity merges on import
+//     "exclude": ["*.psd", "Docs~/"],             .publishignore lines for every package and every assets folder
 //     "forbid": [], "forbidInDlls": [],           as a package's "publish" section
 //     "assetStoreNaming": true,
 //     "publicPackages": ["io.glitchr.toolkit"],   packages a customer can get (free); a dependency on any other package
@@ -55,6 +59,8 @@ public static partial class PackagePublisher
         public string version = "";
         public string format = "unitypackage";
         public ReleasePackage[] packages = new ReleasePackage[0];
+        public string[] assets = new string[0];
+        public string[] assetsNeed = new string[0];
         public string[] exclude = new string[0];
         public string[] forbid = new string[0];
         public string[] forbidInDlls = new string[0];
@@ -150,6 +156,15 @@ public static partial class PackagePublisher
                 else if (!unitys) dependencies[d.name] = d.name == ToolkitPackage ? release.toolkitUrl : d.version;
             }
         if (release.toolkit == "required" && !shipped.Contains(ToolkitPackage)) dependencies[ToolkitPackage] = release.toolkitUrl;
+        // What the shipped folders use beside the packages.
+        foreach (string need in release.assetsNeed ?? new string[0])
+        {
+            int at = (need ?? "").LastIndexOf('@');
+            if (at <= 0 || at == need.Length - 1) { problems.Add($"assetsNeed \"{need}\": write name@version"); continue; }
+            string name = need.Substring(0, at), v = need.Substring(at + 1);
+            if (!name.StartsWith("com.unity.") && !release.publicPackages.Contains(name)) { problems.Add($"assetsNeed {name}: neither Unity's nor public"); continue; }
+            if (!dependencies.TryGetValue(name, out string had) || Newer(v, had)) dependencies[name] = v;
+        }
         // A package installed from a Git address must be readable by anyone: a private repository fails every customer's import.
         foreach (var d in dependencies)
             if (d.Value.Contains("://") || d.Value.StartsWith("git@"))
@@ -182,6 +197,43 @@ public static partial class PackagePublisher
             Debug.Log($"[Release] {info.name} {info.version} staged {ModeName(mode)}");
             parts.Add((stage, config.installRoot));
             configs.Add(config);
+        }
+
+        // The project's folders that go along as they are (demo scenes and their files), staged under Assets/.
+        if (release.assets.Length > 0)
+        {
+            if (release.format != "unitypackage") { Debug.LogError($"[Release] {release.name} not built: \"assets\" go only into a unitypackage."); return null; }
+            string assetsStage = Path.Combine(outDir, "staged", "Assets");
+            if (Directory.Exists(assetsStage)) Directory.Delete(assetsStage, true);
+            var skip = CompileRules(release.exclude, ignoreCase: true);
+            var forbidden = CompileRules(release.forbid, ignoreCase: true);
+            var assetProblems = new List<string>();
+            int copied = 0;
+            foreach (string folder in release.assets)
+            {
+                string rel = (folder ?? "").Replace('\\', '/').TrimEnd('/');
+                if (!rel.StartsWith("Assets/") || !AssetDatabase.IsValidFolder(rel)) { assetProblems.Add($"\"{folder}\" is not a folder under Assets/"); continue; }
+                string source = Path.Combine(project, rel), inStage = rel.Substring("Assets/".Length);
+                if (!File.Exists(source + ".meta")) { assetProblems.Add($"{rel}: no .meta"); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(assetsStage, inStage)));
+                File.Copy(source + ".meta", Path.Combine(assetsStage, inStage + ".meta"));
+                foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+                {
+                    string within = inStage + "/" + Rel(source, file);
+                    if (Hidden(within) || Matches(skip, within)) continue;
+                    if (Matches(forbidden, within)) { assetProblems.Add("forbidden: " + rel + "/" + Rel(source, file)); continue; }
+                    string to = Path.Combine(assetsStage, within);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    File.Copy(file, to);
+                    if (!file.EndsWith(".meta")) copied++;
+                }
+                // (A folder left empty by the exclusions would still carry its .meta: harmless, Unity makes it again.)
+                foreach (string dir in Directory.GetDirectories(Path.Combine(assetsStage, inStage), "*", SearchOption.AllDirectories))
+                    if (!File.Exists(dir + ".meta")) assetProblems.Add($"{rel}/{Rel(Path.Combine(assetsStage, inStage), dir)}: no .meta");
+            }
+            if (assetProblems.Count > 0) { Debug.LogError($"[Release] {release.name} not built, {assetProblems.Count} problem(s) in its assets:\n  " + string.Join("\n  ", assetProblems.Take(40))); return null; }
+            parts.Add((assetsStage, "Assets"));
+            Debug.Log($"[Release] {copied} files of {string.Join(", ", release.assets)} staged as they are");
         }
 
         string fileName = release.fileName.Replace("{name}", release.name).Replace("{version}", version);

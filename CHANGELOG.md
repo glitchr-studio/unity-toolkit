@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A release profile can ship project folders beside its packages: `"assets": ["Assets/Scenes"]` copies them as they
+  are, with their .meta files, into the .unitypackage (demo scenes a buyer may import or leave out), the profile's
+  `exclude` and `forbid` rules applied; `"assetsNeed": ["com.unity.ugui@2.0.0"]` adds the packages those folders use
+  to the manifest Unity merges on import. unitypackage only.
+
 - The game's resolution in the editor's toolbar (`GameResolution`, Unity 6000.3 and newer): one button right of the
   Scene camera's, showing what the Game view renders at (Window, 720p, 1080p, 1440p, 4K) and choosing another, in
   every Game view open; the Game view's own menu changing it, the button follows. 720p is added to the Game view's
