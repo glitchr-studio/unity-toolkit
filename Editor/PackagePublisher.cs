@@ -345,6 +345,7 @@ public static partial class PackagePublisher
             staged.Add(dst);
         }
         RewriteScriptReferences(stage, assemblies);
+        StagedAssemblies.AddRange(assemblies);
         StageSourceAssemblies(source, stage, asSource, assemblies, sourceDirs);
 
         if (mode == Mode.Obfuscated)
@@ -432,6 +433,9 @@ public static partial class PackagePublisher
         if (!Regex.IsMatch(text, "\"overrideReferences\"")) text = Regex.Replace(text, "\\s*\\}\\s*$", ",\n    \"overrideReferences\": true\n}\n");
         return text;
     }
+
+    // The assemblies compiled by the last packages staged: a release's assets folders point at their classes too.
+    static readonly List<Assembly> StagedAssemblies = new();
 
     const string ScriptRef = @"\{fileID: 11500000, guid: ([0-9a-f]{32}), type: 3\}";
 
@@ -899,7 +903,8 @@ public static partial class PackagePublisher
             {
                 foreach (string sub in Directory.GetDirectories(dir).OrderBy(d => d, StringComparer.Ordinal))
                 {
-                    if (Hidden(Rel(stage, sub))) continue;
+                    // (Unity never imports a folder ending in ~ from a .unitypackage: its .meta alone would land, and warn.)
+                    if (Hidden(Rel(stage, sub)) || sub.EndsWith("~")) continue;
                     Entry(sub, folder: true);
                     Walk(sub);
                 }

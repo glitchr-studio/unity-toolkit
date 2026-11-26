@@ -179,6 +179,7 @@ public static partial class PackagePublisher
         string outDir = !string.IsNullOrEmpty(outFolder) ? Path.GetFullPath(outFolder) : Path.Combine(project, "Releases", release.name);
         Directory.CreateDirectory(outDir);
 
+        StagedAssemblies.Clear();
         // Each package staged in its own form, its own "publish" section with the profile's rules added.
         var parts = new List<(string stage, string root)>();
         var configs = new List<Config>();
@@ -232,6 +233,8 @@ public static partial class PackagePublisher
                     if (!File.Exists(dir + ".meta")) assetProblems.Add($"{rel}/{Rel(Path.Combine(assetsStage, inStage), dir)}: no .meta");
             }
             if (assetProblems.Count > 0) { Debug.LogError($"[Release] {release.name} not built, {assetProblems.Count} problem(s) in its assets:\n  " + string.Join("\n  ", assetProblems.Take(40))); return null; }
+            // Their scenes and prefabs point at the packages' scripts by the scripts' GUIDs: at the classes in the DLLs now.
+            RewriteScriptReferences(assetsStage, StagedAssemblies);
             parts.Add((assetsStage, "Assets"));
             Debug.Log($"[Release] {copied} files of {string.Join(", ", release.assets)} staged as they are");
         }

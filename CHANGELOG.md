@@ -6,6 +6,9 @@
   are, with their .meta files, into the .unitypackage (demo scenes a buyer may import or leave out), the profile's
   `exclude` and `forbid` rules applied; `"assetsNeed": ["com.unity.ugui@2.0.0"]` adds the packages those folders use
   to the manifest Unity merges on import. unitypackage only.
+  The assets folders' scenes and prefabs are pointed at the packages' classes inside their DLLs, as the packages'
+  own assets are (they came in with missing scripts). Folders ending in ~ stay out of a .unitypackage, which never
+  imports them: only their .meta arrived, with a warning.
 
 - The game's resolution in the editor's toolbar (`GameResolution`, Unity 6000.3 and newer): one button right of the
   Scene camera's, showing what the Game view renders at (Window, 720p, 1080p, 1440p, 4K) and choosing another, in
