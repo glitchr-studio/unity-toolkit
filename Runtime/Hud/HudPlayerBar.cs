@@ -384,6 +384,8 @@ namespace Forge.Toolkit
                 foreach (var kept in root.Query(className: KeepClass).ToList())
                 {
                     if (kept.parent == null || kept.layout.width < 0.4f * wide) continue;
+                    // (Put somewhere by its user: it stays there, not brought back to the middle.)
+                    if (HudMovable.Placed(kept)) { if (slid.Remove(kept)) kept.style.translate = StyleKeyword.Null; continue; }
                     // (Where it is laid, without the slide already given: the middle of the view less its own.)
                     float middle = kept.parent.worldBound.x - root.worldBound.x + kept.layout.center.x;
                     float want = Mathf.Round((wide * 0.5f - middle) * (1f - aside));
@@ -434,6 +436,13 @@ namespace Forge.Toolkit
         // holds it.
         void Hide(VisualElement e, float shown)
         {
+            // (Folded away by its user, its tab left showing: it stays so, whatever the bar shows.)
+            if (e.ClassListContains(HudMovable.FoldedClass))
+            {
+                if (e.style.display != DisplayStyle.None) e.style.display = DisplayStyle.None;
+                applied.Remove(e);
+                return;
+            }
             // (Kept now, though hidden before it was: a panel made again is hidden at once and only then given its
             // Keep box, which kept it hidden for good. Shown again.)
             if (e.ClassListContains(KeepClass))
@@ -541,6 +550,8 @@ namespace Forge.Toolkit
                     bool has = false;
                     foreach (var child in panel.hierarchy.Children()) if (child.name == KeepBox) { has = true; break; }
                     if (!has) AddKeepBox(panel, $"{KeepKey}.{gameObject.scene.name}.{hud.name}.{index}");
+                    // (And it is its user's to place: dragged by its ground, folded to a tab by a double click.)
+                    HudMovable.Attach(panel, $"{HudMovable.Key}.{gameObject.scene.name}.{hud.name}.{index}");
                 }
             }
         }
@@ -869,4 +880,215 @@ namespace Forge.Toolkit
         bool Iso { get; set; }
     }
 
+
+    /// <summary>
+    /// A HUD's box made its user's to place: a drag on its ground (not on a button, a slider or a switch, which
+    /// are theirs to press) moves it; a double click folds it away, leaving a tab at the nearest edge of the
+    /// screen, and a click on the tab brings it back. Where it was put and whether it is folded are remembered
+    /// (PlayerPrefs, by <c>key</c>). It is moved by its left and top, not by a translate: a slide given to it by
+    /// the bar or by its own HUD is left alone.
+    /// </summary>
+    public static class HudMovable
+    {
+        /// <summary>The class of a box folded away, and its tab's name.</summary>
+        public const string FoldedClass = "hud-folded", TabName = "hud-fold-tab";
+        /// <summary>Where the places are remembered, before the scene's and the box's names.</summary>
+        public const string Key = "Forge.HudMove";
+
+        sealed class State
+        {
+            public string key; public VisualElement box, moved, tab;
+            public Vector2 offset, origin, pressAt, offsetAt;
+            public bool placed, absolute, armed, dragging, lesson;
+            public Action fold;
+        }
+        static readonly Dictionary<VisualElement, State> states = new();
+
+        /// <summary>
+        /// Makes <paramref name="box"/> movable and foldable. <paramref name="moved"/> is what moves with it (itself
+        /// when null: a holder of the box and its own tab otherwise). <paramref name="fold"/>: the box has a way of
+        /// its own to fold (and a tab of its own): called on a double click in place of the tab made here.
+        /// <paramref name="lesson"/>: the box is a lesson's, shown with it (a scene's own tab is hidden while a
+        /// lesson is taught).
+        /// </summary>
+        public static void Attach(VisualElement box, string key, VisualElement moved = null, Action fold = null, bool lesson = false)
+        {
+            if (box == null || states.ContainsKey(box)) return;
+            if (states.Count > 300) Sweep();
+            var st = new State { key = key, box = box, moved = moved ?? box, fold = fold, lesson = lesson };
+            states[box] = st;
+            st.offset = new Vector2(PlayerPrefs.GetFloat(key + ".x", 0f), PlayerPrefs.GetFloat(key + ".y", 0f));
+            // (Its ground takes the pointer: a box drawn over the picture and picked by nothing could not be held.)
+            box.pickingMode = PickingMode.Position;
+            box.RegisterCallback<PointerDownEvent>(e => Down(st, e));
+            box.RegisterCallback<PointerMoveEvent>(e => Move(st, e));
+            box.RegisterCallback<PointerUpEvent>(e => Up(st, e));
+            box.RegisterCallback<PointerCaptureOutEvent>(_ => { st.dragging = false; st.armed = false; });
+            box.RegisterCallback<DetachFromPanelEvent>(_ => { st.tab?.RemoveFromHierarchy(); st.tab = null; states.Remove(box); });
+            // (Put back where it was left, and folded if it was, once it has a size.)
+            bool folded = fold == null && PlayerPrefs.GetInt(key + ".folded", 0) != 0;
+            if (st.offset != Vector2.zero || folded)
+            {
+                EventCallback<GeometryChangedEvent> first = null;
+                first = _ =>
+                {
+                    if (st.moved.layout.width <= 0f || float.IsNaN(st.moved.layout.width)) return;
+                    box.UnregisterCallback(first);
+                    if (st.offset != Vector2.zero) Apply(st);
+                    if (folded) Fold(st, false);
+                };
+                box.RegisterCallback(first);
+            }
+        }
+
+        /// <summary>Whether a box was put somewhere by its user (moved from where its HUD lays it).</summary>
+        public static bool Placed(VisualElement box) => box != null && states.TryGetValue(box, out var st) && st.offset != Vector2.zero;
+
+        /// <summary>Whether a box is folded away.</summary>
+        public static bool Folded(VisualElement box) => box != null && box.ClassListContains(FoldedClass);
+
+        static void Sweep()
+        {
+            var gone = new List<VisualElement>();
+            foreach (var pair in states) if (pair.Key.panel == null) gone.Add(pair.Key);
+            foreach (var g in gone) states.Remove(g);
+        }
+
+        // A control of its own under the pointer (a button, a slider, a switch, a field, a scroller, the Keep box):
+        // the press is the control's.
+        static bool OnControl(State st, IEventHandler target)
+        {
+            for (var e = target as VisualElement; e != null && e != st.box; e = e.hierarchy.parent)
+            {
+                if (e is Button || e is Toggle || e is Slider || e is SliderInt || e is MinMaxSlider || e is Scroller || e is TextField || e is DropdownField || e is EnumField || e is RadioButton) return true;
+                if (e.name == HudPlayerBar.KeepBox || e.name == TabName || e.ClassListContains("unity-base-field")) return true;
+            }
+            return false;
+        }
+
+        static void Down(State st, PointerDownEvent e)
+        {
+            if (e.button != 0 || OnControl(st, e.target)) return;
+            if (e.clickCount == 2)
+            {
+                st.armed = false;
+                if (st.fold != null) st.fold(); else Fold(st, true);
+                e.StopPropagation();
+                return;
+            }
+            st.armed = true; st.pressAt = e.position; st.offsetAt = st.offset;
+        }
+
+        static void Move(State st, PointerMoveEvent e)
+        {
+            if (!st.armed) return;
+            Vector2 by = (Vector2)e.position - st.pressAt;
+            if (!st.dragging)
+            {
+                if ((e.pressedButtons & 1) == 0) { st.armed = false; return; }
+                if (by.sqrMagnitude < 36f) return;
+                st.dragging = true;
+                st.box.CapturePointer(e.pointerId);
+            }
+            // (Held on the screen: at least a hand's width of it stays in sight, and its top never above the screen's.)
+            var screen = st.box.panel?.visualTree.worldBound ?? new Rect(0, 0, 1920, 1080);
+            var at = st.moved.worldBound;
+            Vector2 want = st.offsetAt + by, shift = want - st.offset;
+            shift.x = Mathf.Clamp(shift.x, screen.xMin + 80f - at.xMax, screen.xMax - 80f - at.xMin);
+            shift.y = Mathf.Clamp(shift.y, screen.yMin - at.yMin, screen.yMax - 50f - at.yMin);
+            st.offset += shift;
+            Apply(st);
+            e.StopPropagation();
+        }
+
+        static void Up(State st, PointerUpEvent e)
+        {
+            st.armed = false;
+            if (!st.dragging) return;
+            st.dragging = false;
+            if (st.box.HasPointerCapture(e.pointerId)) st.box.ReleasePointer(e.pointerId);
+            PlayerPrefs.SetFloat(st.key + ".x", st.offset.x); PlayerPrefs.SetFloat(st.key + ".y", st.offset.y);
+            e.StopPropagation();
+        }
+
+        // A length given in the element's own style, in points (none given, or not in points: 0).
+        static float Given(StyleLength l) => l.keyword == StyleKeyword.Undefined && l.value.unit == LengthUnit.Pixel && !float.IsNaN(l.value.value) ? l.value.value : 0f;
+
+        // Where it lies with no move given, found once: a box laid out in the flow is shifted from there by its
+        // left and top; one placed on the screen (by its right or its foot, say) is placed by its left and top
+        // from then on, at the size it had.
+        static void Apply(State st)
+        {
+            var m = st.moved;
+            if (!st.placed)
+            {
+                if (m.layout.width <= 0f || float.IsNaN(m.layout.width)) return;
+                st.placed = true;
+                st.absolute = m.resolvedStyle.position == Position.Absolute;
+                // (In the flow, left and top shift it from where it is laid: its own shift, if its HUD gave it one, is kept.)
+                st.origin = st.absolute ? m.layout.position : new Vector2(Given(m.style.left), Given(m.style.top));
+                if (st.absolute) { m.style.width = m.layout.width; m.style.right = StyleKeyword.Auto; m.style.bottom = StyleKeyword.Auto; }
+            }
+            m.style.left = st.origin.x + st.offset.x; m.style.top = st.origin.y + st.offset.y;
+        }
+
+        static readonly Color Ground = new(0.063f, 0.071f, 0.094f, 0.9f), Edge = new(1f, 1f, 1f, 0.1f), Ink = new(0.94f, 0.94f, 0.93f);
+
+        // Folded: the box hidden, a tab at the nearest edge of the screen (the top or the foot for a box that runs
+        // across it), at the box's own height or place along that edge.
+        static void Fold(State st, bool remember)
+        {
+            var box = st.box;
+            if (box.ClassListContains(FoldedClass) || box.panel == null) return;
+            // (The document's own root holds the tab: it is shown and hidden with its HUD.)
+            VisualElement root = box;
+            while (root.hierarchy.parent != null && !root.ClassListContains("unity-ui-document__root")) root = root.hierarchy.parent;
+            var screen = root.worldBound; var at = box.worldBound;
+            if (screen.width <= 0f || at.width <= 0f) return;
+            bool wide = at.width > 0.55f * screen.width;
+            int edge = wide ? (at.center.y < screen.center.y ? 2 : 3) : (at.center.x < screen.center.x ? 0 : 1);   // left, right, top, foot
+            string name = "panel";
+            var named = box.Q<Label>();
+            if (named != null && !string.IsNullOrEmpty(named.text)) name = named.text.Length > 32 ? named.text.Substring(0, 32) : named.text;
+            var tab = new Button { name = TabName, focusable = false, text = "", tooltip = "Show " + name };
+            tab.clicked += () => Unfold(st);
+            tab.AddToClassList(HudPlayerBar.KeepClass);
+            var s = tab.style;
+            s.position = Position.Absolute; s.width = edge < 2 ? 26 : 60; s.height = edge < 2 ? 60 : 26;
+            s.marginLeft = s.marginRight = s.marginTop = s.marginBottom = 0; s.paddingLeft = s.paddingRight = s.paddingTop = s.paddingBottom = 0;
+            s.backgroundColor = Ground;
+            s.borderLeftWidth = s.borderRightWidth = s.borderTopWidth = s.borderBottomWidth = 1;
+            s.borderLeftColor = s.borderRightColor = s.borderTopColor = s.borderBottomColor = Edge;
+            // (Rounded on its free side only: a tab of the screen's edge.)
+            const float round = 10f;
+            s.borderTopLeftRadius = edge == 1 || edge == 3 ? round : 0f; s.borderBottomLeftRadius = edge == 1 || edge == 2 ? round : 0f;
+            s.borderTopRightRadius = edge == 0 || edge == 3 ? round : 0f; s.borderBottomRightRadius = edge == 0 || edge == 2 ? round : 0f;
+            float along = edge < 2 ? Mathf.Clamp(at.yMin - screen.yMin + 12f, 4f, screen.height - 64f) : Mathf.Clamp(at.center.x - screen.xMin - 30f, 4f, screen.width - 64f);
+            if (edge == 0) { s.left = 0; s.top = along; } else if (edge == 1) { s.right = 0; s.top = along; }
+            else if (edge == 2) { s.top = 0; s.left = along; } else { s.bottom = 0; s.left = along; }
+            // An arrow's head pointing into the screen: where the box comes back.
+            tab.generateVisualContent += ctx =>
+            {
+                var p = ctx.painter2D; var r = tab.contentRect; var c = r.center;
+                Vector2 d = edge == 0 ? Vector2.right : edge == 1 ? Vector2.left : edge == 2 ? Vector2.up : Vector2.down, side = new Vector2(-d.y, d.x);
+                p.strokeColor = Ink; p.lineWidth = 2.4f; p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+                p.BeginPath(); p.MoveTo(c - d * 4f + side * 8f); p.LineTo(c + d * 4f); p.LineTo(c - d * 4f - side * 8f); p.Stroke();
+            };
+            // (A scene's own tab gives way to a lesson, as its panels do.)
+            if (!st.lesson) tab.schedule.Execute(() => tab.style.visibility = HudLearn.Active ? Visibility.Hidden : Visibility.Visible).Every(200);
+            root.Add(tab);
+            st.tab = tab;
+            box.AddToClassList(FoldedClass);
+            box.style.display = DisplayStyle.None;
+            if (remember) PlayerPrefs.SetInt(st.key + ".folded", 1);
+        }
+
+        static void Unfold(State st)
+        {
+            st.tab?.RemoveFromHierarchy(); st.tab = null;
+            st.box.RemoveFromClassList(FoldedClass);
+            st.box.style.display = DisplayStyle.Flex;
+            PlayerPrefs.SetInt(st.key + ".folded", 0);
+        }
+    }
 }

@@ -248,7 +248,13 @@ namespace Forge.Toolkit
         public int At => at;
         /// <summary>Seconds since the step shown began.</summary>
         public float InStep { get; private set; }
-        public bool Playing { get => playing; set { playing = value; Refresh(); } }
+        /// <summary>The tour goes on by itself. Paused after it played, its time stands still (the step's own
+        /// movement with it) until it is played again or another step is gone to; a tour never played runs each
+        /// step's time without going on to the next.</summary>
+        public bool Playing { get => playing; set { if (playing && !value) held = true; if (value) held = false; playing = value; Refresh(); } }
+        /// <summary>The step's time stands still: paused, or held by the time cursor.</summary>
+        public bool Held => held || scrubbing;
+        bool held, scrubbing;
         public bool CanStepBack => at > 0;
         /// <summary>Seconds since someone last clicked, dragged, scrolled or pressed a key (Play only).</summary>
         public float Idle => Time.unscaledTime - lastTouch;
@@ -327,7 +333,7 @@ namespace Forge.Toolkit
         public void Go(int step)
         {
             at = Mathf.Clamp(step, 0, Steps.Count - 1);
-            InStep = 0f;
+            InStep = 0f; held = false;
             entered = at;
             // (Behind Learn, the scene is the visitor's while the tour is hidden: set up only when it is shown.)
             if (Learning) Enter(at);
@@ -436,6 +442,8 @@ namespace Forge.Toolkit
             tb.borderTopRightRadius = (beside ? column == 0 : panelRow == 2) ? round : 0f;
             tb.borderBottomRightRadius = (beside ? column == 0 : panelRow == 0) ? round : 0f;
             holder.Add(panel); holder.Add(tab);
+            // (Its user's to place, with its tab; a double click folds it to its tab.)
+            HudMovable.Attach(panel, $"{HudMovable.Key}.{gameObject.scene.name}.{GetType().Name}.panel", holder, () => { panelOpen = false; ShowPanel(); }, true);
             panel.RegisterCallback<GeometryChangedEvent>(_ => { if (!panelOpen) ShowPanel(); });
             panelFrame.Add(holder);
             screen.Add(markLayer);
@@ -459,6 +467,20 @@ namespace Forge.Toolkit
             buttons.Add(back); buttons.Add(play); buttons.Add(on);
             buttons.style.marginRight = across ? 8 : 0; buttons.style.marginBottom = across ? 0 : 8;
             buttons.style.display = OwnButtons ? DisplayStyle.Flex : DisplayStyle.None;
+            // A grip to hold the timeline by (its steps are buttons): dragged, it moves; double clicked, it folds to a tab.
+            var grip = new VisualElement { tooltip = "Drag to move the timeline; double click to fold it away" };
+            var gs = grip.style; gs.width = across ? 16 : 40; gs.height = across ? 40 : 16; gs.flexShrink = 0; gs.marginRight = across ? 6 : 0; gs.marginBottom = across ? 0 : 6;
+            grip.generateVisualContent += ctx =>
+            {
+                var p = ctx.painter2D; var r = grip.contentRect; p.fillColor = Muted;
+                for (int gx = 0; gx < 2; gx++) for (int gy = 0; gy < 3; gy++)
+                {
+                    var c = across ? new Vector2(r.center.x - 3f + gx * 6f, r.center.y - 8f + gy * 8f) : new Vector2(r.center.x - 8f + gy * 8f, r.center.y - 3f + gx * 6f);
+                    p.BeginPath(); p.Arc(c, 1.8f, 0f, 360f); p.Fill();
+                }
+            };
+            timeline.Add(grip);
+            HudMovable.Attach(timeline, $"{HudMovable.Key}.{gameObject.scene.name}.{GetType().Name}.timeline", null, null, true);
             timeline.Add(buttons);
             var row = new VisualElement(); row.style.flexDirection = across ? FlexDirection.Row : FlexDirection.Column; row.style.flexWrap = Wrap.Wrap; row.style.justifyContent = Justify.Center;
             for (int i = 0; i < Steps.Count; i++)
@@ -527,6 +549,19 @@ namespace Forge.Toolkit
             kn.borderTopLeftRadius = kn.borderTopRightRadius = kn.borderBottomLeftRadius = kn.borderBottomRightRadius = 5;
             trackFill.Add(knob);
             track.Add(trackFill);
+            // The cursor is held and dragged along the steps: back and on through their time (a step's movement
+            // follows it: Tick is given the time the cursor says).
+            var scrub = new VisualElement { name = "hud-tour-scrub", tooltip = "Drag: back and on through the steps' time" };
+            var sc = scrub.style; sc.position = Position.Absolute; sc.left = 0; sc.right = 0; sc.top = -7; sc.bottom = -3;
+            scrub.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0) return;
+                scrubbing = true; scrub.CapturePointer(e.pointerId); ScrubTo(e.position.x); e.StopPropagation();
+            });
+            scrub.RegisterCallback<PointerMoveEvent>(e => { if (scrubbing && scrub.HasPointerCapture(e.pointerId)) { ScrubTo(e.position.x); e.StopPropagation(); } });
+            scrub.RegisterCallback<PointerUpEvent>(e => { if (!scrubbing) return; scrubbing = false; if (scrub.HasPointerCapture(e.pointerId)) scrub.ReleasePointer(e.pointerId); e.StopPropagation(); });
+            scrub.RegisterCallback<PointerCaptureOutEvent>(_ => scrubbing = false);
+            track.Add(scrub);
             timeline.Add(track);
 
             timelineFrame.Add(timeline);
@@ -542,6 +577,27 @@ namespace Forge.Toolkit
             screen.Add(outreachFrame);
 
         }
+
+        // The cursor put at a place across the timeline (the panel's x): the step whose mark is there, as far into its
+        // time as the place is into the mark.
+        void ScrubTo(float x)
+        {
+            if (marks.Count == 0) return;
+            int to = marks.Count - 1;
+            for (int i = 0; i < marks.Count; i++) { if (x < marks[i].worldBound.xMax || i == marks.Count - 1) { to = i; break; } }
+            var m = marks[to].worldBound;
+            float part = m.width > 0f ? Mathf.Clamp01((x - m.xMin) / m.width) : 0f;
+            if (to != at)
+            {
+                at = to; entered = at;
+                if (Learning) Enter(at);
+                Refresh();
+            }
+            InStep = part * Steps[at].Duration * 0.999f;
+        }
+
+        /// <summary>The step's time put at <paramref name="seconds"/> (held within the step), as the cursor does.</summary>
+        public void Seek(float seconds) => InStep = Mathf.Clamp(seconds, 0f, Steps[at].Duration * 0.999f);
 
         Button Small(string tip, Action click, Action<Painter2D, Rect> draw)
         {
@@ -651,7 +707,8 @@ namespace Forge.Toolkit
             if (acted) { lastTouch = Time.unscaledTime; touchedOnce = true; }
             if (outreach)
             {
-                if (onPicture && playing) Playing = false;
+                // (A visitor's: no longer going on by itself, its time still running, not paused.)
+                if (onPicture && playing) { playing = false; Refresh(); }
                 if (!playing && Idle >= idleSeconds) { touchedOnce = false; Playing = true; }
             }
             if (outreachButton != null)
@@ -814,7 +871,7 @@ namespace Forge.Toolkit
             if (panel != null && shownOpen != panelOpen) ShowPanel();   // (the same)
             if (Application.isPlaying)
             {
-                InStep += Time.unscaledDeltaTime;
+                if (!Held) InStep += Time.unscaledDeltaTime;
                 Outreach();
 #if ENABLE_LEGACY_INPUT_MANAGER
                 if (Application.isFocused)
