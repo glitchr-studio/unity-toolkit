@@ -3,7 +3,8 @@
 // Light IP protection for compiled assemblies with Obfuscar, with settings proven on a shipped Asset Store package: private and
 // internal types, methods, properties and events are renamed; kept are the public API (Unity binds components by
 // namespace + class name, other code calls it), every field name (serialized data keeps loading across releases) and
-// every method Unity may call by name (On*, Awake, Start, Update...: renamed, editor windows opened blank). Strings
+// every method Unity may call by name (On*, Awake, Start, Update...: renamed, editor windows opened blank) and the
+// names of enum types (see below). Strings
 // are not hidden: Obfuscar's decryptor referenced the tool's own runtime and Unity refused the DLL.
 //
 //   Tools > Forge Toolkit > Obfuscate Assembly...   pick a .dll; the obfuscated copy and its rename map
@@ -79,6 +80,10 @@ public static class Obfuscator
             {
                 cfg.AppendLine($"  <Module file=\"$(InPath)/{Path.GetFileName(dll)}\">");
                 foreach (string rx in MessagePatterns) cfg.AppendLine($"    <SkipMethod type=\"*\" rx=\"{rx}\" />");
+                // Enum types keep their names (their values do anyway, as fields): one used as a parameter's default
+                // value in another assembly of the same run (friend assemblies) is looked up by name when that
+                // assembly is saved, in the copy on disk, and a renamed one stopped the run ("Failed to resolve").
+                foreach (string name in EnumTypes(dll)) cfg.AppendLine($"    <SkipType name=\"{name}\" />");
                 cfg.AppendLine("  </Module>");
             }
             cfg.AppendLine("</Obfuscator>");
@@ -108,6 +113,19 @@ public static class Obfuscator
         }
         catch (Exception e) { Debug.LogError("[Obfuscator] " + e.Message); return false; }
         finally { try { Directory.Delete(work, true); } catch { } }
+    }
+
+    // The enum types of an assembly this editor has loaded (the project's compiled ones are), named as Obfuscar
+    // names them ('/' before a nested type); none for a DLL from elsewhere.
+    static string[] EnumTypes(string dll)
+    {
+        string name = Path.GetFileNameWithoutExtension(dll);
+        var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name);
+        if (assembly == null) return new string[0];
+        Type[] types;
+        try { types = assembly.GetTypes(); }
+        catch (System.Reflection.ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+        return types.Where(t => t.IsEnum).Select(t => t.FullName.Replace('+', '/')).ToArray();
     }
 
     // Unity's managed assemblies, the project's compiled ones and mono's class libraries for this editor.
