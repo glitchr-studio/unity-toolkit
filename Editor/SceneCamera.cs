@@ -421,7 +421,9 @@ namespace GlitchArt.Studio
 
         // ---- The camera -------------------------------------------------------------------------------------------
 
-        static bool Active(SceneView view)
+        // (A package's yield, a brush's stroke say, is about drags: the wheel still zooms toward the pointer, so
+        // <paramref name="wheel"/> leaves the yields out.)
+        static bool Active(SceneView view, bool wheel = false)
         {
             if (Mode == SceneCameraMode.Default || view == null || view.camera == null) return false;
             // Someone else holds the mouse, a tool of its own is at work, or Unity flies (right button held).
@@ -430,7 +432,7 @@ namespace GlitchArt.Studio
             if (ToolManager.activeContextType != typeof(GameObjectToolContext)) return false;
             var tool = ToolManager.activeToolType;
             if (tool != null && tool.Assembly != typeof(UnityEditor.Editor).Assembly) return false;
-            return !Any(yields);
+            return wheel || !Any(yields);
         }
 
         static SceneCameraMode Effective(out Vector3? centre)
@@ -745,8 +747,7 @@ namespace GlitchArt.Studio
                     return;
                 }
             }
-            if (!holding && !Active(view)) { pending = false; return; }
-            if (e.type == EventType.ScrollWheel && !holding)
+            if (e.type == EventType.ScrollWheel && !holding && Active(view, wheel: true))
             {
                 if (e.control || e.command) return;
                 // A trackpad sends both axes: the larger is the gesture.
@@ -756,6 +757,7 @@ namespace GlitchArt.Studio
                 e.Use();
                 return;
             }
+            if (!holding && !Active(view)) { pending = false; return; }
             int id = GUIUtility.GetControlID(ControlHash, FocusType.Passive);
             // A plain press is left to Unity until it proves a drag (then it is the camera's) or a click (a selection).
             if (pending && e.type == EventType.MouseDrag && e.button == 0 && (e.mousePosition - pressedAt).magnitude > DragSlop)

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The wheel zooms toward the pointer while a package's tool holds the drags: a package's yield (`YieldWhen`, a
+  brush or a box tool picked) handed the wheel to Unity as well, whose zoom closes in on the view's middle (Marco,
+  Tile Weaver's Box and Brush in the Scene and Orbital cameras). Yields now leave the wheel to the camera. Measured
+  in Tile Weaver with its Box tool picked: a wheel step toward a point a fifth across moved the view's middle 23.8
+  points and a point 0.8 across 56 points, the point under the pointer 3.8 (the sent event's own offset).
 - The Welcome page's MCP button (and the same button in the toolkit's settings) asks before it changes the project:
   the dialog names the package, where it comes from and what is written (the manifest, or a link under Packages/
   and a .gitignore line). Until now one click added a git dependency to the project. The link to a local copy is a
