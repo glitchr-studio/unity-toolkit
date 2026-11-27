@@ -20,6 +20,8 @@ namespace GlitchArt.Studio
         public sealed class Switch
         {
             public string Name, Tip;
+            /// <summary>One of Unity's icons shown before the name (its name, as for EditorGUIUtility.IconContent); none when empty.</summary>
+            public string Icon;
             public Func<bool> Get, Available;
             public Action<bool> Set;
         }

@@ -17,8 +17,8 @@ namespace GlitchArt.Studio
     static class SceneCameraToolbar
     {
         // Every row: its name in a column, then its control, as wide in every row (Controls).
-        const float LabelWidth = 48f, RowHeight = 18f;
-        // The controls' width: what the panel leaves beside the names (Unity's Cameras overlay, about 190 points).
+        const float LabelWidth = 66f, RowHeight = 18f;
+        // The controls' width: what the panel leaves beside the names (Unity's Cameras overlay, made 310 points wide).
         static float Controls = 228f;
 
         /// <summary>The rows' height, all five (four of a row each and the sky's strip), with GUILayout's margins.</summary>
@@ -31,53 +31,79 @@ namespace GlitchArt.Studio
         static GUIStyle Segment(int i, int n) =>
             n == 1 ? EditorStyles.miniButton : i == 0 ? EditorStyles.miniButtonLeft : i == n - 1 ? EditorStyles.miniButtonRight : EditorStyles.miniButtonMid;
 
-        static void Label(string text, string tip, float height = RowHeight)
+        // A row's name: its icon, then the word.
+        static void Label(string text, string icon, string tip, float height = RowHeight)
         {
-            rowLabel ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, normal = { textColor = new Color(0.66f, 0.66f, 0.66f) } };
-            GUILayout.Label(new GUIContent(text, tip), rowLabel, GUILayout.Width(LabelWidth), GUILayout.Height(height));
+            rowLabel ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, imagePosition = ImagePosition.ImageLeft, normal = { textColor = new Color(0.66f, 0.66f, 0.66f) } };
+            GUILayout.Label(new GUIContent(" " + text, Picture(icon), tip), rowLabel, GUILayout.Width(LabelWidth), GUILayout.Height(height));
         }
 
-        // One of Unity's own icons (the dark skin's when there is one) with a tip; its name in letters if Unity has none.
+        // One of Unity's own pictures by name (the dark skin's when there is one), null if Unity has none.
+        static Texture Picture(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            Texture picture = EditorGUIUtility.isProSkin ? EditorGUIUtility.FindTexture("d_" + name) : null;
+            if (picture == null) picture = EditorGUIUtility.FindTexture(name);
+            if (picture == null && name.EndsWith(" Icon")) picture = EditorGUIUtility.IconContent((EditorGUIUtility.isProSkin ? "d_" : "") + name)?.image ?? EditorGUIUtility.IconContent(name)?.image;
+            return picture;
+        }
+
+        // One of Unity's own icons with a tip; its name in letters if Unity has none.
         static GUIContent Icon(string name, string fallback, string tip)
         {
-            var picture = EditorGUIUtility.isProSkin ? EditorGUIUtility.FindTexture("d_" + name) : null;
-            if (picture == null) picture = EditorGUIUtility.FindTexture(name);
+            var picture = Picture(name);
             return picture != null ? new GUIContent(picture, tip) : new GUIContent(fallback, tip);
         }
 
-        static bool Toggle(bool on, string text, string tip, int i, int n, float width) =>
-            GUILayout.Toggle(on, new GUIContent(text, tip), Segment(i, n), GUILayout.Width(width / n), GUILayout.Height(RowHeight)) != on;
+        // An icon and a word, the icon left of it.
+        static GUIContent Both(string text, string icon, string tip)
+        {
+            var picture = Picture(icon);
+            return picture != null ? new GUIContent(" " + text, picture, tip) : new GUIContent(text, tip);
+        }
+
+        static bool Toggle(bool on, string text, string icon, string tip, int i, int n, float width) =>
+            GUILayout.Toggle(on, Both(text, icon, tip), Segment(i, n), GUILayout.Width(width / n), GUILayout.Height(RowHeight)) != on;
 
         /// <summary>The rows, for a Scene view, as wide as <paramref name="width"/> points.</summary>
         public static void Draw(SceneView view, float width)
         {
             if (width > 0f) Controls = UnityEngine.Mathf.Max(160f, width - LabelWidth - 8f);
+            // The pictures at a row's height, not their own.
+            var iconSize = EditorGUIUtility.GetIconSize();
+            EditorGUIUtility.SetIconSize(new Vector2(13f, 13f));
+            try { Rows(view); }
+            finally { EditorGUIUtility.SetIconSize(iconSize); }
+        }
+
+        static void Rows(SceneView view)
+        {
             Show();
             using (new GUILayout.HorizontalScope())
             {
-                Label("Mode", "The Scene view's camera");
-                Mode(SceneCameraMode.Default, "Default: Unity's own Scene camera.", 0);
-                Mode(SceneCameraMode.Scene, "Scene: a drag slides the view, Option + drag turns it.", 1);
-                Mode(SceneCameraMode.Orbital, "Orbital: a drag turns the view round the selected object, all the way round; with nothing selected a drag slides, as in Scene. Option + drag slides.", 2);
+                Label("Mode", "Camera Icon", "The Scene view's camera");
+                Mode(SceneCameraMode.Default, "SceneViewCamera", "Default: Unity's own Scene camera.", 0);
+                Mode(SceneCameraMode.Scene, "ViewToolMove", "Scene: a drag slides the view, Option + drag turns it.", 1);
+                Mode(SceneCameraMode.Orbital, "ViewToolOrbit", "Orbital: a drag turns the view round the selected object, all the way round; with nothing selected a drag slides, as in Scene. Option + drag slides.", 2);
             }
             using (new GUILayout.HorizontalScope())
             {
                 // Buttons, one a view, the one in use lit; then Frame and Reset as icons. (A menu hid them:
                 // each is a click away.)
-                Label("View", "How the Scene view looks at the scene");
+                Label("View", "UnityEditor.SceneView", "How the Scene view looks at the scene");
                 string now = view == null ? "3D" : view.in2DMode || SceneCamera.Is2D(view) ? "2D" : !view.orthographic ? "3D"
                     : Vector3.Dot(view.rotation * Vector3.forward, Vector3.down) > 0.999f ? "Top" : "Iso";
                 const float icons = 2f * 30f, gap = 4f;
                 float views = Controls - icons - gap;
-                void ViewButton(string name, string tip, SceneViewAction action, int i)
+                void ViewButton(string name, string icon, string tip, SceneViewAction action, int i)
                 {
                     bool on = now == name;
-                    if (Toggle(on, name, tip, i, 4, views) && (!on || action == SceneViewAction.Toggle2D)) SceneCamera.View(view, action);
+                    if (Toggle(on, name, icon, tip, i, 4, views) && (!on || action == SceneViewAction.Toggle2D)) SceneCamera.View(view, action);
                 }
-                ViewButton("2D", "2D: flat, square to the scene (or to the map), rotation locked", SceneViewAction.Toggle2D, 0);
-                ViewButton("Top", "Top: straight down", SceneViewAction.Top, 1);
-                ViewButton("Iso", "Iso: isometric (orthographic, 35.26 degrees down, 45 round)", SceneViewAction.Isometric, 2);
-                ViewButton("3D", "3D: tilted, in perspective", SceneViewAction.Perspective, 3);
+                ViewButton("2D", "Sprite Icon", "2D: flat, square to the scene (or to the map), rotation locked", SceneViewAction.Toggle2D, 0);
+                ViewButton("Top", "GridLayoutGroup Icon", "Top: straight down", SceneViewAction.Top, 1);
+                ViewButton("Iso", "SceneViewOrtho", "Iso: isometric (orthographic, 35.26 degrees down, 45 round)", SceneViewAction.Isometric, 2);
+                ViewButton("3D", "PreMatCube", "3D: tilted, in perspective", SceneViewAction.Perspective, 3);
                 GUILayout.Space(gap);
                 if (GUILayout.Button(Icon("ViewToolZoom", "Frame", "Frame: show the selection whole; with nothing selected, the whole scene (or the map)"), EditorStyles.miniButtonLeft, GUILayout.Width(icons / 2f), GUILayout.Height(RowHeight)))
                     SceneCamera.View(view, SceneViewAction.Frame);
@@ -90,7 +116,7 @@ namespace GlitchArt.Studio
 
         static readonly SceneShow.Switch Shortcuts = new()
         {
-            Name = "Shortcuts",
+            Name = "Shortcuts", Icon = "Shortcut Icon",
             Tip = "The line in the Scene view that says what the mouse does (hold Shift or Option to see what they add). Its own x hides it too; this brings it back.",
             Get = () => SceneCamera.Hints, Set = on => SceneCamera.Hints = on,
         };
@@ -103,14 +129,14 @@ namespace GlitchArt.Studio
             switches.Insert(0, Shortcuts);
             using (new GUILayout.HorizontalScope())
             {
-                Label("Overlay", "What is laid over the Scene view: click one to hide it or bring it back");
+                Label("Overlay", "scenevis_visible_hover", "What is laid over the Scene view: click one to hide it or bring it back");
                 float each = Controls / switches.Count;   // the row's whole width, shared
                 for (int i = 0; i < switches.Count; i++)
                 {
                     var s = switches[i];
                     bool on = false;
                     try { on = s.Get(); } catch (System.Exception) { }
-                    if (GUILayout.Toggle(on, new GUIContent(s.Name, s.Tip), Segment(i, switches.Count), GUILayout.Width(each), GUILayout.Height(RowHeight)) != on)
+                    if (GUILayout.Toggle(on, Both(s.Name, s.Icon, s.Tip), Segment(i, switches.Count), GUILayout.Width(each), GUILayout.Height(RowHeight)) != on)
                     {
                         try { s.Set(!on); } catch (System.Exception e) { Debug.LogException(e); }
                         SceneView.RepaintAll();
@@ -128,7 +154,7 @@ namespace GlitchArt.Studio
         {
             using (new GUILayout.HorizontalScope())
             {
-                Label("Level", "The way down to the selected object. Click a name to select that object; the number opens the whole way. In the Scene view a click goes one level down, Shift + click one back up.");
+                Label("Level", "UnityEditor.HierarchyWindow", "The way down to the selected object. Click a name to select that object; the number opens the whole way. In the Scene view a click goes one level down, Shift + click one back up.");
                 crumb ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(2, 2, 0, 0), margin = new RectOffset(0, 0, EditorStyles.miniLabel.margin.top, EditorStyles.miniLabel.margin.bottom), normal = { textColor = new Color(0.66f, 0.66f, 0.66f) }, hover = { textColor = Color.white } };
                 crumbHere ??= new GUIStyle(crumb) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.9f, 0.9f, 0.9f) } };
                 var selected = Selection.activeTransform;
@@ -185,7 +211,7 @@ namespace GlitchArt.Studio
         {
             using (new GUILayout.HorizontalScope())
             {
-                Label("Sky", "The scene's sky. Drop a sky material or a picture here (or a picture on the Scene view's empty background); click to choose one, the sky follows as you browse.", SkyHeight);
+                Label("Sky", "Skybox Icon", "The scene's sky. Drop a sky material or a picture here (or a picture on the Scene view's empty background); click to choose one, the sky follows as you browse.", SkyHeight);
                 var strip = GUILayoutUtility.GetRect(Controls, SkyHeight, GUILayout.Width(Controls));
                 var e = Event.current;
                 var sky = SceneSky.Current;
@@ -233,11 +259,11 @@ namespace GlitchArt.Studio
             }
         }
 
-        static void Mode(SceneCameraMode mode, string tip, int i)
+        static void Mode(SceneCameraMode mode, string icon, string tip, int i)
         {
             bool on = SceneCamera.Mode == mode;
             // A click on the lit one leaves it lit: one camera is always in use.
-            if (Toggle(on, mode.ToString(), tip + Gestures, i, 3, Controls) && !on) SceneCamera.Mode = mode;
+            if (Toggle(on, mode.ToString(), icon, tip + Gestures, i, 3, Controls) && !on) SceneCamera.Mode = mode;
         }
     }
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The Cameras overlay without black bands, its names and buttons with icons: the preview is as high as its camera's
+  picture at the panel's width (Unity letterboxed a 16:9 picture into whatever height was left), the panel as high
+  as what it holds and at least 310 points wide; each row's name and each button has one of Unity's icons before its
+  word (Overlay, Mode, View, Level, Sky; Default, Scene, Orbital; 2D, Top, Iso, 3D; a package's switch may name one
+  in `SceneShow.Switch.Icon`). The rows go in as the overlay's button is pressed, not up to a quarter second later.
 - One camera panel in the Scene view: the toolkit's rows (Overlay, Mode, View, Level, Sky) are laid in Unity's own
   Cameras overlay, under its camera list and preview, open as a panel or in the popup of its toolbar button; the
   toolkit's separate Camera overlay is gone (Marco). Unity builds that content again when the overlay opens, docks
