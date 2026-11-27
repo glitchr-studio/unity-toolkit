@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- No more "Asset Store Tools Update Check" window over the editor at start: the tools' own check is turned off
+  (`AST_CheckForUpdates`) at every load. The Welcome page has an Asset Store Tools part instead: the version
+  installed, the newest on the Asset Store (asked once a session), the copy downloaded on this machine, and one
+  button: Download (opens My Assets searched for the tools) or, once a newer copy is downloaded, Install (imports it).
+
 - A release profile can ship project folders beside its packages: `"assets": ["Assets/Scenes"]` copies them as they
   are, with their .meta files, into the .unitypackage (demo scenes a buyer may import or leave out), the profile's
   `exclude` and `forbid` rules applied; `"assetsNeed": ["com.unity.ugui@2.0.0"]` adds the packages those folders use

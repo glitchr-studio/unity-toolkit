@@ -44,6 +44,7 @@ namespace GlitchArt.Studio
         protected override IEnumerable<WelcomeSection> Sections => new[]
         {
             new WelcomeSection("Scene camera", () => SceneCamera.Mode.ToString(), CameraPart),
+            new WelcomeSection("Asset Store Tools", StoreToolsSummary, StoreToolsPart),
             new WelcomeSection("Also in the toolkit", () => $"{Also.Length} tools", AlsoPart),
             BuildSection(),
             LinksSection(),
@@ -72,6 +73,36 @@ namespace GlitchArt.Studio
             Note("<b>Wheel</b>: zooms toward the pointer.");
             Note("<b>Turning</b>: round the selected object (Orbital), else round what the pointer is on.");
             Note("<b>Click</b>: the top object, then one level down a click. <b>Shift + click</b>: back up. <b>Shift + drag</b>: rectangle.");
+        }
+
+        // Unity's Asset Store Publishing Tools: the version installed, the newest out, and the upgrade, here in place of
+        // the window of their own they would open at every start (turned off by AssetStoreToolsInstaller).
+        static string StoreToolsSummary()
+        {
+            string have = AssetStoreToolsInstaller.Installed;
+            if (have == null) return "not installed";
+            return AssetStoreToolsInstaller.Outdated ? $"{have} · {AssetStoreToolsInstaller.Latest} out" : have;
+        }
+
+        void StoreToolsPart()
+        {
+            string have = AssetStoreToolsInstaller.Installed, newest = AssetStoreToolsInstaller.Latest;
+            Row("Installed", have ?? "not installed");
+            Row("Latest", newest ?? "asking the Asset Store...");
+            string downloaded = AssetStoreToolsInstaller.Downloaded;
+            if (downloaded != null) Row("Downloaded", downloaded);
+            using (new GUILayout.HorizontalScope())
+            {
+                GUILayout.Space(Indent);
+                bool outdated = AssetStoreToolsInstaller.Outdated, ready = AssetStoreToolsInstaller.DownloadIsNewer || (have == null && downloaded != null);
+                string label = ready ? $"Install {downloaded}" : have == null || outdated ? $"Download {newest ?? "the tools"}" : "Up to date";
+                string tip = ready ? "Imports the copy downloaded from the Asset Store into Packages/"
+                                   : "Opens My Assets in the Package Manager on the tools: Download there, then Install here";
+                using (new EditorGUI.DisabledScope(!ready && have != null && !outdated))
+                    if (GUILayout.Button(new GUIContent(label, tip), EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+                        AssetStoreToolsInstaller.Upgrade();
+                GUILayout.FlexibleSpace();
+            }
         }
 
         // What has no window of its own.

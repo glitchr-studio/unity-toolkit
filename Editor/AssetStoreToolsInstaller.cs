@@ -43,6 +43,165 @@ static class AssetStoreToolsInstaller
         EditorApplication.delayCall += Add;
     }
 
+    // ---- No update window; the versions and the upgrade on the Welcome page instead --------------------------------
+
+    // The tools look for a newer copy of themselves at every editor start and open "Asset Store Tools Update Check"
+    // over the editor when one is out. Their own preference for it (AST_CheckForUpdates, in the project's PlayerPrefs)
+    // is turned off here at every load, before their check runs on the editor's first update. Their preferences, once
+    // read, are held in memory, so the copy held there (if any yet) is turned off too. The toolkit's Welcome page says
+    // which version is installed and which is out, and upgrades (ToolkitWelcome, "Asset Store Tools").
+    const string UpdateCheckPref = "AST_CheckForUpdates";
+    const string LatestUrl = "https://api.assetstore.unity3d.com/package/latest-version/115";
+    const string LatestKey = "GlitchArtStudio.AssetStoreToolsLatest";
+    const string StorePage = "https://assetstore.unity.com/packages/tools/utilities/asset-store-publishing-tools-115";
+
+    [InitializeOnLoadMethod]
+    static void NoUpdateWindow()
+    {
+        if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
+        if (PlayerPrefs.GetInt(UpdateCheckPref, 1) != 0) { PlayerPrefs.SetInt(UpdateCheckPref, 0); PlayerPrefs.Save(); }
+        var type = Type.GetType("AssetStoreTools.Utility.ASToolsPreferences, asset-store-tools-editor");
+        var held = type?.GetField("s_instance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null);
+        if (held != null) type.GetField("CheckForUpdates")?.SetValue(held, false);
+    }
+
+    /// <summary>The installed version of the tools, or null when they are not in the project.</summary>
+    public static string Installed =>
+        UnityEditor.PackageManager.PackageInfo.FindForPackageName(Package)?.version ??
+        (Directory.Exists("Assets/AssetStoreTools") ? "legacy (Assets/AssetStoreTools)" : null);
+
+    static UnityEngine.Networking.UnityWebRequest s_Latest;
+
+    /// <summary>
+    /// The newest version on the Asset Store, asked once per editor session (the tools' own address); null until the
+    /// answer is in or when it could not be had.
+    /// </summary>
+    public static string Latest
+    {
+        get
+        {
+            string known = SessionState.GetString(LatestKey, "");
+            if (known != "") return known == "?" ? null : known;
+            if (s_Latest == null)
+            {
+                s_Latest = UnityEngine.Networking.UnityWebRequest.Get(LatestUrl);
+                s_Latest.timeout = 15;
+                s_Latest.SendWebRequest().completed += _ =>
+                {
+                    string found = "?";
+                    if (s_Latest.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(s_Latest.downloadHandler.text, "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                        if (m.Success) found = m.Groups[1].Value;
+                    }
+                    SessionState.SetString(LatestKey, found);
+                    s_Latest.Dispose();
+                    UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+                };
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Whether the Asset Store has a newer version than the one installed.</summary>
+    public static bool Outdated =>
+        Version.TryParse(Installed ?? "", out var have) && Version.TryParse(Latest ?? "", out var newest) && newest > have;
+
+    static string s_DownloadedFile, s_DownloadedVersion;
+    static DateTime s_DownloadedTime;
+
+    /// <summary>
+    /// The version of the copy downloaded from the Asset Store on this machine (My Assets > Download), read from its
+    /// package.json inside the .unitypackage; null when there is none. Read again when the file changes.
+    /// </summary>
+    public static string Downloaded
+    {
+        get
+        {
+            string file = StoreCopy();
+            if (file == null) return null;
+            var time = File.GetLastWriteTimeUtc(file);
+            if (file != s_DownloadedFile || time != s_DownloadedTime)
+            {
+                s_DownloadedFile = file; s_DownloadedTime = time;
+                s_DownloadedVersion = VersionInside(file);
+            }
+            return s_DownloadedVersion;
+        }
+    }
+
+    /// <summary>Whether the downloaded copy is newer than the one installed (it can be installed without a download).</summary>
+    public static bool DownloadIsNewer =>
+        Version.TryParse(Installed ?? "", out var have) && Version.TryParse(Downloaded ?? "", out var got) && got > have;
+
+    /// <summary>
+    /// Upgrades the tools. The downloaded copy, when newer than the installed one, is imported (Unity's import window
+    /// shows what changes). Otherwise the Package Manager is opened on My Assets, searched for the tools, where
+    /// Download (or Update) fetches the newest; this page then offers to install it. The tools are an embedded package
+    /// (the .unitypackage puts them in Packages/), which the Package Manager's In Project list cannot update.
+    /// </summary>
+    public static void Upgrade()
+    {
+        if (DownloadIsNewer || (Installed == null && Downloaded != null)) { AssetDatabase.ImportPackage(StoreCopy(), true); return; }
+        try
+        {
+            var window = typeof(UnityEditor.PackageManager.UI.Window).Assembly.GetType("UnityEditor.PackageManager.UI.PackageManagerWindow");
+            var open = window?.GetMethod("OpenAndSelectPage", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
+                null, new[] { typeof(string), typeof(string) }, null);
+            if (open != null) { open.Invoke(null, new object[] { "MyAssets", "Asset Store Publishing Tools" }); return; }
+        }
+        catch (Exception) { }
+        Application.OpenURL(StorePage);
+    }
+
+    // The "version" in Packages/com.unity.asset-store-tools/package.json inside a .unitypackage (a gzipped tar of
+    // <guid>/pathname and <guid>/asset files).
+    static string VersionInside(string unitypackage)
+    {
+        try
+        {
+            var pathnames = new System.Collections.Generic.Dictionary<string, string>();
+            var assets = new System.Collections.Generic.Dictionary<string, byte[]>();
+            using var gz = new System.IO.Compression.GZipStream(File.OpenRead(unitypackage), System.IO.Compression.CompressionMode.Decompress);
+            var header = new byte[512];
+            while (ReadFull(gz, header) == 512)
+            {
+                string name = System.Text.Encoding.ASCII.GetString(header, 0, 100).TrimEnd('\0');
+                if (name.Length == 0) break;
+                long size = Convert.ToInt64(System.Text.Encoding.ASCII.GetString(header, 124, 12).Trim('\0', ' ').PadLeft(1, '0'), 8);
+                long padded = (size + 511) / 512 * 512;
+                bool wanted = (name.EndsWith("/pathname") || name.EndsWith("/asset")) && size < 1 << 20;
+                var body = new byte[wanted ? padded : 0];
+                if (wanted) ReadFull(gz, body); else Skip(gz, padded);
+                if (!wanted) continue;
+                string guid = name.Substring(0, name.IndexOf('/') < 0 ? 0 : name.LastIndexOf('/')).TrimStart('.', '/');
+                if (name.EndsWith("/pathname")) pathnames[guid] = System.Text.Encoding.UTF8.GetString(body, 0, (int)size).Split('\n')[0].Trim();
+                else assets[guid] = body.Take((int)size).ToArray();
+            }
+            foreach (var (guid, path) in pathnames.Select(p => (p.Key, p.Value)))
+                if (path.EndsWith(Package + "/package.json") && assets.TryGetValue(guid, out var json))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(json), "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                    if (m.Success) return m.Groups[1].Value;
+                }
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    static int ReadFull(Stream s, byte[] buffer)
+    {
+        int got = 0, n;
+        while (got < buffer.Length && (n = s.Read(buffer, got, buffer.Length - got)) > 0) got += n;
+        return got;
+    }
+
+    static void Skip(Stream s, long count)
+    {
+        var scratch = new byte[81920];
+        while (count > 0) { int n = s.Read(scratch, 0, (int)Math.Min(scratch.Length, count)); if (n <= 0) break; count -= n; }
+    }
+
     static bool Present() =>
         File.ReadAllText("Packages/manifest.json").Contains("\"" + Package + "\"") ||
         Directory.Exists("Packages/" + Package) || Directory.Exists("Assets/AssetStoreTools");
