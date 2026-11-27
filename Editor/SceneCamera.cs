@@ -909,7 +909,7 @@ namespace GlitchArt.Studio
 
         const string HintsKey = "GlitchArt.SceneCamera.Hints";
 
-        /// <summary>Whether the Scene view shows a line saying what the mouse does (the Camera bar's Shortcuts switch).</summary>
+        /// <summary>Whether the Scene view shows a line saying what the mouse does (the Shortcuts switch in the Cameras overlay).</summary>
         public static bool Hints
         {
             get => EditorPrefs.GetBool(HintsKey, true);
@@ -1089,7 +1089,7 @@ namespace GlitchArt.Studio
                     if (!held) return false;
                     GUIUtility.hotControl = 0; hintControl = 0;
                     if (hintMoved) HintsPlace = NearestHintPlace(pointer - hintGrab, hintRect.width, hintViewWidth, hintViewHeight);
-                    else if (pointer.x >= hintRect.xMax - HintClose) Hints = false;   // the Camera bar's Shortcuts switch brings it back
+                    else if (pointer.x >= hintRect.xMax - HintClose) Hints = false;   // the Shortcuts switch in the Cameras overlay brings it back
                     hintMoved = false;
                     view.Repaint();
                     e.Use();

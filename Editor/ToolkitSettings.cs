@@ -78,7 +78,7 @@ namespace GlitchArt.Studio
                 GUILayout.Space(8f);
                 GUILayout.Label("Scene camera", EditorStyles.boldLabel);
                 int was = Mathf.Max(0, Array.FindIndex(Cameras, c => string.Equals(c, s.sceneCamera, StringComparison.OrdinalIgnoreCase)));
-                int chosen = EditorGUILayout.Popup(new GUIContent("The project opens with", "Until each person picks their own in the Scene view's Camera bar"), was, CameraNames);
+                int chosen = EditorGUILayout.Popup(new GUIContent("The project opens with", "Until each person picks their own in the Scene view's Cameras overlay"), was, CameraNames);
                 var modelWas = string.IsNullOrEmpty(s.sceneCameraModel) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(s.sceneCameraModel);
                 var model = (GameObject)EditorGUILayout.ObjectField(new GUIContent("Cameras drawn as", "A model of the project, looking along +z, drawn for each camera in the Scene view and fitted to size. None: the toolkit's reflex camera."),
                     modelWas, typeof(GameObject), false);

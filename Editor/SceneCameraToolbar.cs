@@ -1,30 +1,32 @@
 #if UNITY_EDITOR
 using UnityEditor;
-using UnityEditor.Overlays;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace GlitchArt.Studio
 {
     /// <summary>
-    /// The Scene view's Camera bar. Mode: the camera in use, lit (Default is Unity's own, Scene slides on a drag and
+    /// The Scene view's camera rows. Mode: the camera in use, lit (Default is Unity's own, Scene slides on a drag and
     /// turns with Option, Orbital turns round the selection and slides with nothing selected). View: a button a
     /// view (2D, Top, Iso, 3D), the one in use lit, then Frame and Reset as icons - the toolkit's own, or a package's (a
     /// map's, square to its grid: <see cref="SceneCamera.ViewsWith"/>). Level: the way down to the selection, each name
     /// a click away, the whole way under its depth. Sky: the scene's sky. Overlay, the first row: what is laid over the
     /// view, a switch each - the shortcut line, and what packages add (<see cref="SceneShow"/>).
+    /// Not a panel of its own: its rows are drawn in Unity's Cameras overlay, under its camera list and preview
+    /// (<see cref="SceneCameraInCameras"/>).
     /// </summary>
-    [Overlay(typeof(SceneView), "glitchart-scene-camera", "Camera", true)]
-    sealed class SceneCameraToolbar : Overlay
+    static class SceneCameraToolbar
     {
         // Every row: its name in a column, then its control, as wide in every row (Controls).
-        const float LabelWidth = 48f, Controls = 228f, RowHeight = 18f;
+        const float LabelWidth = 48f, RowHeight = 18f;
+        // The controls' width: what the panel leaves beside the names (Unity's Cameras overlay, about 190 points).
+        static float Controls = 228f;
+
+        /// <summary>The rows' height, all five (four of a row each and the sky's strip), with GUILayout's margins.</summary>
+        public const float Height = 4f * (RowHeight + 2f) + SkyHeight + 4f;
         const string Gestures = "\n\nThe wheel zooms toward the pointer; a click selects the top object and further clicks go down into it, "
             + "Shift + click goes back up to the parent; a double click zooms in on the selection, Shift + double click backs out, "
             + "Option + Shift + double click sets the angle back (isometric, then straight down) keeping the zoom.";
         static GUIStyle rowLabel;
-
-        public override VisualElement CreatePanelContent() => new IMGUIContainer(Draw);
 
         static GUIStyle Segment(int i, int n) =>
             n == 1 ? EditorStyles.miniButton : i == 0 ? EditorStyles.miniButtonLeft : i == n - 1 ? EditorStyles.miniButtonRight : EditorStyles.miniButtonMid;
@@ -46,9 +48,10 @@ namespace GlitchArt.Studio
         static bool Toggle(bool on, string text, string tip, int i, int n, float width) =>
             GUILayout.Toggle(on, new GUIContent(text, tip), Segment(i, n), GUILayout.Width(width / n), GUILayout.Height(RowHeight)) != on;
 
-        void Draw()
+        /// <summary>The rows, for a Scene view, as wide as <paramref name="width"/> points.</summary>
+        public static void Draw(SceneView view, float width)
         {
-            var view = containerWindow as SceneView;
+            if (width > 0f) Controls = UnityEngine.Mathf.Max(160f, width - LabelWidth - 8f);
             Show();
             using (new GUILayout.HorizontalScope())
             {
@@ -187,7 +190,7 @@ namespace GlitchArt.Studio
                 var e = Event.current;
                 var sky = SceneSky.Current;
                 bool over = strip.Contains(e.mousePosition);
-                // (Its own tip: without one the bar's name, "Camera", comes up under the pointer.)
+                // (Its own tip: without one the panel's name comes up under the pointer.)
                 GUI.Label(strip, new GUIContent("", "Drop a sky material or a picture here; click to choose one"), GUIStyle.none);
                 switch (e.type)
                 {

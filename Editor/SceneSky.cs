@@ -7,7 +7,7 @@ using UnityEngine;
 namespace GlitchArt.Studio
 {
     /// <summary>
-    /// The scene's sky, changed in one move: a sky material or a picture dropped on the Camera bar's Sky strip, or on
+    /// The scene's sky, changed in one move: a sky material or a picture dropped on the Sky strip in the Cameras overlay, or on
     /// the Scene view's empty background, becomes the sky at once. A picture has no sky material of its own, so one
     /// is made beside it (a 360 degree picture: Skybox/Panoramic; a cube map: Skybox/Cubemap) and used again the next
     /// time. The strip shows the sky in use; a click on it opens Unity's picker, and the sky follows what is pointed

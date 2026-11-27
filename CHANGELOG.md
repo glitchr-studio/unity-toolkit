@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- One camera panel in the Scene view: the toolkit's rows (Overlay, Mode, View, Level, Sky) are laid in Unity's own
+  Cameras overlay, under its camera list and preview, open as a panel or in the popup of its toolbar button; the
+  toolkit's separate Camera overlay is gone (Marco). Unity builds that content again when the overlay opens, docks
+  or is resized: the rows are looked for four times a second and put back, and the overlay is made taller by them
+  so the preview keeps its height (the popup 278 points high, the preview squeezed to 60 points before). The
+  rows fit the overlay's width (247 points). The Cameras overlay is shown the first time.
 - The wheel zooms toward the pointer while a package's tool holds the drags: a package's yield (`YieldWhen`, a
   brush or a box tool picked) handed the wheel to Unity as well, whose zoom closes in on the view's middle (Marco,
   Tile Weaver's Box and Brush in the Scene and Orbital cameras). Yields now leave the wheel to the camera. Measured

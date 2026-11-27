@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace GlitchArt.Studio
 {
     /// <summary>
-    /// What a package lets the Scene view show or hide, as a switch in the Camera bar's Overlay row (a simulation's HUD
+    /// What a package lets the Scene view show or hide, as a switch in the Cameras overlay's Overlay row (a simulation's HUD
     /// laid over the view, say). The toolkit knows nothing of what is switched: a package gives a name, a line about
     /// it, how to read it and how to set it, and may say when it has nothing to switch (the row is then without it).
     /// The toolkit's own switch, the shortcut line, comes first.
