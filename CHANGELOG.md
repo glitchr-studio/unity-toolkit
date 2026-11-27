@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The Welcome page's MCP button (and the same button in the toolkit's settings) asks before it changes the project:
+  the dialog names the package, where it comes from and what is written (the manifest, or a link under Packages/
+  and a .gitignore line). Until now one click added a git dependency to the project. The link to a local copy is a
+  junction on Windows (it called `/bin/ln`, which threw there), and a link that could not be made is reported.
+  Nothing is added in batch mode.
+
 - No more "Asset Store Tools Update Check" window over the editor at start: the tools' own check is turned off
   (`AST_CheckForUpdates`) at every load. The Welcome page has an Asset Store Tools part instead: the version
   installed, the newest on the Asset Store (asked once a session), the copy downloaded on this machine, and one
