@@ -43,8 +43,8 @@ namespace GlitchArt.Studio
             ["hud"] = new[] { "Runtime/Hud/HudAttribute.cs", "Runtime/Hud/HudPanel.cs" },
             ["orbit"] = new[] { "Runtime/OrbitView.cs" },
             ["hudkit"] = new[] { "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs" },
-            ["tour"] = new[] { "Runtime/Hud/HudTour.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs" },
-            ["playerbar"] = new[] { "Runtime/Hud/HudTour.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs" },
+            ["tour"] = new[] { "Runtime/Hud/HudTour.cs", "Runtime/Hud/HudTourEdits.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs" },
+            ["playerbar"] = new[] { "Runtime/Hud/HudTour.cs", "Runtime/Hud/HudTourEdits.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs" },
         };
 
         /// <summary>What each feature is, for the window: its title and what it gives the plugin.</summary>

@@ -49,8 +49,8 @@ FEATURES = {
     "hud": ["Runtime/Hud/HudAttribute.cs", "Runtime/Hud/HudPanel.cs"],
     "orbit": ["Runtime/OrbitView.cs"],
     "hudkit": ["Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSections.cs", "Runtime/Hud/HudParts.cs", "Runtime/Hud/HudHandle.cs", "Runtime/Hud/HudSwitches.cs", "Runtime/Hud/HudWheel.cs"],
-    "tour": ["Runtime/Hud/HudTour.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs"],
-    "playerbar": ["Runtime/Hud/HudTour.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs"],
+    "tour": ["Runtime/Hud/HudTour.cs", "Runtime/Hud/HudTourEdits.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs"],
+    "playerbar": ["Runtime/Hud/HudTour.cs", "Runtime/Hud/HudTourEdits.cs", "Runtime/Hud/HudJsonTour.cs", "Runtime/Hud/HudPlayerBar.cs", "Runtime/Hud/HudBar.cs", "Runtime/Hud/HudSwitches.cs"],
 }
 META = """fileFormatVersion: 2
 guid: {guid}

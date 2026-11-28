@@ -165,7 +165,7 @@ namespace Forge.Toolkit
     /// no style sheet needed.
     /// </summary>
     [RequireComponent(typeof(UIDocument)), ExecuteAlways]
-    public abstract class HudTour : MonoBehaviour, IHudLearn
+    public abstract partial class HudTour : MonoBehaviour, IHudLearn
     {
         [Tooltip("The step shown (from 0).")]
         [SerializeField] int at;
@@ -211,8 +211,10 @@ namespace Forge.Toolkit
 
         void ShowTour() { if (root != null) root.style.display = Learning ? DisplayStyle.Flex : DisplayStyle.None; }
 
+        /// <summary>The tour's own steps, as its code (or its file) has them: the pictures a step of the Inspector's
+        /// list can show, and what that list is first filled from.</summary>
         public abstract IReadOnlyList<TourStep> Steps { get; }
-        /// <summary>Sets the scene up for step <paramref name="step"/>.</summary>
+        /// <summary>Sets the scene up for step <paramref name="step"/> (one of the tour's own: <see cref="Steps"/>).</summary>
         protected abstract void Enter(int step);
         /// <summary>Moves the scene of step <paramref name="step"/>, <paramref name="t"/> seconds after it began.</summary>
         protected virtual void Tick(int step, float t) { }
@@ -222,8 +224,8 @@ namespace Forge.Toolkit
 
         /// <summary>The point being read: each in its share of the step's time (Play only; -1 otherwise). A click on
         /// a point takes the step's time to it.</summary>
-        public int CurrentBullet => Application.isPlaying && at < Steps.Count && Steps[at].Bullets.Length > 0
-            ? Mathf.Min(Steps[at].Bullets.Length - 1, (int)(Mathf.Clamp01(InStep / Steps[at].Duration) * Steps[at].Bullets.Length)) : -1;
+        public int CurrentBullet => Application.isPlaying && at < Shown.Count && Shown[at].Bullets.Length > 0
+            ? Mathf.Min(Shown[at].Bullets.Length - 1, (int)(Mathf.Clamp01(InStep / Shown[at].Duration) * Shown[at].Bullets.Length)) : -1;
 
         /// <summary>A world point where the tour draws, through <paramref name="camera"/> (null: behind it).</summary>
         public Vector2? ToScreen(Camera camera, Vector3 world)
@@ -253,9 +255,9 @@ namespace Forge.Toolkit
         /// step's time without going on to the next.</summary>
         public bool Playing { get => playing; set { if (playing && !value) held = true; if (value) held = false; playing = value; Refresh(); } }
         /// <summary>The step's time stands still: paused, or held by the time cursor.</summary>
-        public bool Held => held || scrubbing;
+        public bool Held => held || scrubbing || editing;
         bool held, scrubbing;
-        public bool CanStepBack => at > 0;
+        public bool CanStepBack => Next(-1) >= 0;
         /// <summary>Seconds since someone last clicked, dragged, scrolled or pressed a key (Play only).</summary>
         public float Idle => Time.unscaledTime - lastTouch;
         /// <summary>Whether someone is playing with the scene now: touched within <see cref="idleSeconds"/> (a step
@@ -277,7 +279,8 @@ namespace Forge.Toolkit
             return false;
         }
         static UIDocument[] documents; static float documentsAt = -10f;
-        public void Step(int direction) => Go(at + direction);
+        /// <summary>Back or on a step, by those passed over (none left that way: it stays).</summary>
+        public void Step(int direction) { int to = Next(direction); if (to >= 0) Go(to); }
 
         /// <summary>The panel (for a game that lays its picture out round it).</summary>
         public VisualElement Panel => panel;
@@ -332,11 +335,11 @@ namespace Forge.Toolkit
         /// <summary>Goes to step <paramref name="step"/> (held within the tour).</summary>
         public void Go(int step)
         {
-            at = Mathf.Clamp(step, 0, Steps.Count - 1);
+            at = Mathf.Clamp(step, 0, Shown.Count - 1);
             InStep = 0f; held = false;
             entered = at;
             // (Behind Learn, the scene is the visitor's while the tour is hidden: set up only when it is shown.)
-            if (Learning) Enter(at);
+            if (Learning && Scene >= 0) Enter(Scene);
             Refresh();
         }
 
@@ -357,7 +360,9 @@ namespace Forge.Toolkit
             if (outreach && Application.isPlaying) playing = true;
             // A tour on a screen goes on while another window has the focus (Unity stops a game otherwise).
             if (Application.isPlaying) { hadBackground = Application.runInBackground; Application.runInBackground = true; }
+            PreparePages();
             Build();
+            shownStale = false;
             if (behindLearn) HudLearn.Register(this);
             wasLearning = Learning;
             Go(at);
@@ -459,7 +464,10 @@ namespace Forge.Toolkit
             var ts = timeline.style;
             ts.flexDirection = across ? FlexDirection.Row : FlexDirection.Column; ts.alignItems = Align.Center;
             ts.maxWidth = Length.Percent(100f); ts.flexShrink = 0;
-            Box(ts, Back, 14f); Pad(ts, 8f, 8f);
+            // (Easy to find: nearly opaque, an edge in the accent, room round its marks and under them for the cursor.)
+            Box(ts, new Color(Back.r, Back.g, Back.b, 0.97f), 18f); Pad(ts, 16f, 18f); ts.paddingBottom = 30f;
+            ts.borderLeftWidth = ts.borderRightWidth = ts.borderTopWidth = ts.borderBottomWidth = 2;
+            ts.borderLeftColor = ts.borderRightColor = ts.borderTopColor = ts.borderBottomColor = new Color(accent.r, accent.g, accent.b, 0.55f);
             buttons = new VisualElement(); buttons.style.flexDirection = FlexDirection.Row; buttons.style.alignItems = Align.Center;
             back = Small("Back a step", () => Step(-1), (p, r) => { Bar(p, r, -0.3f); Arrow(p, r, 0.08f, -1f); });
             play = Small("Play", () => Playing = !Playing, (p, r) => { if (playing) { Bar(p, r, -0.18f); Bar(p, r, 0.18f); } else Arrow(p, r, 0.04f, 1f); });
@@ -483,19 +491,19 @@ namespace Forge.Toolkit
             HudMovable.Attach(timeline, $"{HudMovable.Key}.{gameObject.scene.name}.{GetType().Name}.timeline", null, null, true);
             timeline.Add(buttons);
             var row = new VisualElement(); row.style.flexDirection = across ? FlexDirection.Row : FlexDirection.Column; row.style.flexWrap = Wrap.Wrap; row.style.justifyContent = Justify.Center;
-            for (int i = 0; i < Steps.Count; i++)
+            for (int i = 0; i < Shown.Count; i++)
             {
                 int to = i;
-                var b = new Button(() => Go(to)) { focusable = false, tooltip = Steps[i].Title, text = "" };
+                var b = new Button(() => Go(to)) { focusable = false, tooltip = Shown[i].Title, text = "" };
                 var bs = b.style;
-                bs.width = across ? 96 : 150; bs.height = across ? 62 : 40; bs.marginLeft = bs.marginRight = 3; bs.marginTop = bs.marginBottom = across ? 0 : 2;
+                bs.width = across ? 96 : 150; bs.height = across ? 62 : 40; bs.marginLeft = bs.marginRight = 5; bs.marginTop = bs.marginBottom = across ? 0 : 2;
                 Pad(bs, 4f, 4f); bs.paddingBottom = 8;
                 bs.borderLeftWidth = bs.borderRightWidth = bs.borderTopWidth = bs.borderBottomWidth = 0;
                 bs.borderTopLeftRadius = bs.borderTopRightRadius = bs.borderBottomLeftRadius = bs.borderBottomRightRadius = 10;
                 bs.alignItems = Align.Center; bs.justifyContent = Justify.Center; bs.flexDirection = across ? FlexDirection.Column : FlexDirection.Row;
                 var n = new Label((i + 1).ToString()) { pickingMode = PickingMode.Ignore };
                 n.style.fontSize = 19; n.style.unityFontStyleAndWeight = FontStyle.Bold; Pad(n.style, 0f, 0f); n.style.marginLeft = n.style.marginRight = across ? 0 : 6;
-                var s = new Label(Steps[i].Short) { pickingMode = PickingMode.Ignore };
+                var s = new Label(Shown[i].Short) { pickingMode = PickingMode.Ignore };
                 s.style.fontSize = 12; s.style.whiteSpace = WhiteSpace.NoWrap; s.style.overflow = Overflow.Hidden; s.style.textOverflow = TextOverflow.Ellipsis; s.style.maxWidth = Length.Percent(100f); s.style.unityTextAlign = TextAnchor.MiddleCenter; Pad(s.style, 0f, 0f);
                 b.Add(n); b.Add(s);
                 row.Add(b); marks.Add(b);
@@ -537,22 +545,22 @@ namespace Forge.Toolkit
             // The time cursor: along the marks' foot, through each step's mark as its time runs and on to the next.
             track = new VisualElement { pickingMode = PickingMode.Ignore };
             var ks = track.style;
-            ks.position = Position.Absolute; ks.height = 4; ks.bottom = 3; ks.backgroundColor = new Color(1f, 1f, 1f, 0.1f);
-            ks.borderTopLeftRadius = ks.borderTopRightRadius = ks.borderBottomLeftRadius = ks.borderBottomRightRadius = 2;
+            ks.position = Position.Absolute; ks.height = 6; ks.bottom = 11; ks.backgroundColor = new Color(1f, 1f, 1f, 0.16f);
+            ks.borderTopLeftRadius = ks.borderTopRightRadius = ks.borderBottomLeftRadius = ks.borderBottomRightRadius = 3;
             trackFill = new VisualElement { pickingMode = PickingMode.Ignore };
             var fs = trackFill.style;
             fs.position = Position.Absolute; fs.left = 0; fs.top = 0; fs.bottom = 0; fs.backgroundColor = Accent;
-            fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 2;
+            fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 3;
             var knob = new VisualElement { pickingMode = PickingMode.Ignore, name = "knob" };
             var kn = knob.style;
-            kn.position = Position.Absolute; kn.width = kn.height = 10; kn.top = -3; kn.right = -5; kn.backgroundColor = Ink;
-            kn.borderTopLeftRadius = kn.borderTopRightRadius = kn.borderBottomLeftRadius = kn.borderBottomRightRadius = 5;
+            kn.position = Position.Absolute; kn.width = kn.height = 16; kn.top = -5; kn.right = -8; kn.backgroundColor = Ink;
+            kn.borderTopLeftRadius = kn.borderTopRightRadius = kn.borderBottomLeftRadius = kn.borderBottomRightRadius = 8;
             trackFill.Add(knob);
             track.Add(trackFill);
             // The cursor is held and dragged along the steps: back and on through their time (a step's movement
             // follows it: Tick is given the time the cursor says).
             var scrub = new VisualElement { name = "hud-tour-scrub", tooltip = "Drag: back and on through the steps' time" };
-            var sc = scrub.style; sc.position = Position.Absolute; sc.left = 0; sc.right = 0; sc.top = -7; sc.bottom = -3;
+            var sc = scrub.style; sc.position = Position.Absolute; sc.left = 0; sc.right = 0; sc.top = -10; sc.bottom = -9;
             scrub.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (e.button != 0) return;
@@ -575,7 +583,7 @@ namespace Forge.Toolkit
             }
             outreachFrame.Add(outreachButton);
             screen.Add(outreachFrame);
-
+            BuildEdits(screen);
         }
 
         // The cursor put at a place across the timeline (the panel's x): the step whose mark is there, as far into its
@@ -590,14 +598,14 @@ namespace Forge.Toolkit
             if (to != at)
             {
                 at = to; entered = at;
-                if (Learning) Enter(at);
+                if (Learning && Scene >= 0) Enter(Scene);
                 Refresh();
             }
-            InStep = part * Steps[at].Duration * 0.999f;
+            InStep = part * Shown[at].Duration * 0.999f;
         }
 
         /// <summary>The step's time put at <paramref name="seconds"/> (held within the step), as the cursor does.</summary>
-        public void Seek(float seconds) => InStep = Mathf.Clamp(seconds, 0f, Steps[at].Duration * 0.999f);
+        public void Seek(float seconds) => InStep = Mathf.Clamp(seconds, 0f, Shown[at].Duration * 0.999f);
 
         Button Small(string tip, Action click, Action<Painter2D, Rect> draw)
         {
@@ -632,9 +640,9 @@ namespace Forge.Toolkit
 
         void Refresh()
         {
-            if (root == null || title == null || Steps.Count == 0) return;
-            var s = Steps[at];
-            count.text = $"STEP {at + 1} OF {Steps.Count}";
+            if (root == null || title == null || Shown.Count == 0) return;
+            var s = Shown[at];
+            count.text = $"STEP {at + 1} OF {Shown.Count}";
             title.text = s.Title;
             bullets.Clear(); bulletRows.Clear();
             foreach (var line in s.Bullets)
@@ -653,7 +661,7 @@ namespace Forge.Toolkit
                 // A click on a bullet: the step's time back (or on) to where that bullet is read.
                 int which = bulletRows.Count, count = s.Bullets.Length;
                 row.pickingMode = PickingMode.Position;
-                row.RegisterCallback<PointerDownEvent>(e => { InStep = Steps[at].Duration * which / Mathf.Max(1, count) + 0.01f; e.StopPropagation(); });
+                row.RegisterCallback<PointerDownEvent>(e => { InStep = Shown[at].Duration * which / Mathf.Max(1, count) + 0.01f; e.StopPropagation(); });
                 bullets.Add(row);
                 row.style.transitionProperty = new List<StylePropertyName> { new("opacity") };
                 row.style.transitionDuration = new List<TimeValue> { new(0.5f, TimeUnit.Second) };
@@ -722,7 +730,7 @@ namespace Forge.Toolkit
         {
             if (markLayer == null) return;
             marking.Clear();
-            if (Application.isPlaying) Marks(at, CurrentBullet, marking);
+            if (Application.isPlaying) { if (Scene >= 0) Marks(Scene, OwnBullet, marking); AddEdits(marking); }
             markLayer.style.display = marking.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             // Labels: one a mark that has one, beside it (set here, not while drawing).
             int used = 0;
@@ -860,6 +868,7 @@ namespace Forge.Toolkit
         protected virtual void Update()
         {
             if (root == null) return;
+            if (PagesChanged()) { at = Mathf.Clamp(at, 0, Shown.Count - 1); entered = at; Build(); Refresh(); }
             if (builtPanel != panelPlace || builtAccent != accent || builtOutreach != outreachPlace || builtTimeline != timelinePlace || !Mathf.Approximately(builtWidth, panelWidth)) { Build(); Refresh(); }
             if (entered != at) Go(at);   // (changed in the Inspector)
             // Shown or hidden now (the bar's Learn button, Outreach switched on): opened at its step, or closed.
@@ -874,26 +883,28 @@ namespace Forge.Toolkit
                 if (!Held) InStep += Time.unscaledDeltaTime;
                 Outreach();
 #if ENABLE_LEGACY_INPUT_MANAGER
-                if (Application.isFocused)
+                if (Application.isFocused && !Typing)
                 {
                     if (Input.GetKeyDown(KeyCode.RightArrow)) Step(1);
                     if (Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
                 }
 #endif
-                if (playing && InStep >= Steps[at].Duration)
+                if (playing && InStep >= Shown[at].Duration)
                 {
-                    if (at < Steps.Count - 1) Step(1); else if (outreach) Go(0); else Playing = false;
+                    if (Next(1) >= 0) Step(1); else if (outreach) Go(0); else Playing = false;
                 }
             }
-            Tick(at, InStep);
+            if (Application.isPlaying) Moves();
+            if (Scene >= 0) Tick(Scene, InStep);
             UpdateMarks();
+            UpdateEdits();
             // The bullets with the time: while the tour plays, each in its share of the step's time, the one being read
             // lit with a larger dot, those to come faint; still (paused, a visitor's), all of them as they are.
             if (bulletRows.Count > 0)
             {
                 // (Always in Play, by itself or the visitor's: the point being read leads, and its marks show.)
                 bool reading = Application.isPlaying;
-                int now = reading ? Mathf.Min(bulletRows.Count - 1, (int)(Mathf.Clamp01(InStep / Steps[at].Duration) * bulletRows.Count)) : -1;
+                int now = reading ? Mathf.Min(bulletRows.Count - 1, (int)(Mathf.Clamp01(InStep / Shown[at].Duration) * bulletRows.Count)) : -1;
                 for (int i = 0; i < bulletRows.Count; i++)
                 {
                     var (row, dot) = bulletRows[i];
@@ -916,7 +927,7 @@ namespace Forge.Toolkit
                 if (shown)
                 {
                     float x0 = rowAt.x + first.x, x1 = rowAt.x + last.xMax;
-                    float run = Application.isPlaying ? Mathf.Clamp01(InStep / Steps[at].Duration) : 0f;
+                    float run = Application.isPlaying ? Mathf.Clamp01(InStep / Shown[at].Duration) : 0f;
                     float cursor = rowAt.x + m.x + m.width * run;
                     track.style.left = x0; track.style.width = Mathf.Max(0f, x1 - x0);
                     trackFill.style.width = Mathf.Max(0f, cursor - x0);
