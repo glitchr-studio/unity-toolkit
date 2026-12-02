@@ -168,8 +168,10 @@ summary "- built $(basename "$FILE") ($(( $(stat -f%z "$FILE" 2>/dev/null || sta
 
 [ "$STORE_MODE" = none ] && exit 0
 if [ -z "${ASSET_STORE_USER:-}" ] && command -v security > /dev/null; then
-  ASSET_STORE_USER="$(security find-generic-password -s "Forge Asset Store" 2>/dev/null | sed -n 's/.*"acct"<blob>="\(.*\)"/\1/p')" || true
-  [ -n "$ASSET_STORE_USER" ] && ASSET_STORE_PASSWORD="$(security find-generic-password -s "Forge Asset Store" -w 2>/dev/null)" || true
+  ASSET_STORE_USER="$(security find-generic-password -s "Forge Asset Store" 2>"$LOG/keychain.txt" | sed -n 's/.*"acct"<blob>="\(.*\)"/\1/p')" || true
+  [ -n "$ASSET_STORE_USER" ] && ASSET_STORE_PASSWORD="$(security find-generic-password -s "Forge Asset Store" -w 2>>"$LOG/keychain.txt")" || true
+  # why the Keychain gave nothing (its own message, never a value): a locked keychain, a refused access
+  [ -z "$ASSET_STORE_PASSWORD" ] && echo "Keychain: $(head -c 300 "$LOG/keychain.txt") (search list: $(security list-keychains 2>&1 | tr -d '\n '))"
 fi
 export ASSET_STORE_USER="${ASSET_STORE_USER:-}" ASSET_STORE_PASSWORD="${ASSET_STORE_PASSWORD:-}"
 echo "== Asset Store: $STORE_MODE, package ${ASSET_STORE_PACKAGE_ID:-?}, version $VERSION"
