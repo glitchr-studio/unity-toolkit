@@ -1,0 +1,17 @@
+{
+  "name": "Forge Toolkit",
+  "fileName": "ForgeToolkit-{version}",
+  "format": "unitypackage",
+  "packages": [
+    {
+      "name": "io.glitchr.toolkit",
+      "mode": "obfuscated"
+    }
+  ],
+  "exclude": [
+    "*.psd",
+    "/Branding/",
+    "*.release.json"
+  ],
+  "assetStoreNaming": true
+}

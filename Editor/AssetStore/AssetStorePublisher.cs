@@ -19,7 +19,8 @@
 // exits with 0 or 1 once they are done. -packageId, -packageVersion and -mode may come from ASSET_STORE_PACKAGE_ID,
 // ASSET_STORE_VERSION and ASSET_STORE_MODE instead; the account only ever from ASSET_STORE_USER and ASSET_STORE_PASSWORD
 // (an account without two-step verification: the tools' login has none), never the command line. Without them, list
-// skips and upload fails. Every line meant for a CI log starts with "STORE|"; nothing secret is printed (no session id,
+// skips and upload fails - unless the Asset Store Uploader window logged in on this machine and kept its session, which
+// Upload() then reuses, or the editor is signed in to a Unity account (both from a script in an open editor). Every line meant for a CI log starts with "STORE|"; nothing secret is printed (no session id,
 // server fields named like a secret masked, the account name masked).
 
 using System;
@@ -84,17 +85,25 @@ public static class AssetStorePublisher
         bool upload = mode == "upload";
         if (string.IsNullOrEmpty(file) || !File.Exists(file)) return Fail($"no .unitypackage at '{file}' (-unitypackage)");
         Say($"{mode}: {Path.GetFileName(file)}, package {(id == "" ? "?" : id)}, version {(version == "" ? "?" : version)}");
-        if (s_User == "" || string.IsNullOrEmpty(pass))
+        // Without an account, the session the Asset Store Uploader window keeps after its login (in an open editor).
+        // Or, failing that, the Unity account the editor is signed in to (the Uploader's "Log in with Unity").
+        bool noAccount = s_User == "" || string.IsNullOrEmpty(pass);
+        string session = noAccount ? EditorPrefs.GetString(Constants.Cache.SessionTokenKey, "") : "";
+        string cloud = noAccount && session == "" && !Application.isBatchMode && CloudProjectSettings.userName != "anonymous"
+            ? CloudProjectSettings.accessToken ?? "" : "";
+        if (noAccount && session == "" && cloud == "")
         {
-            if (!upload) { Say("SKIP no ASSET_STORE_USER / ASSET_STORE_PASSWORD: nothing asked of the Asset Store"); return 0; }
-            return Fail("upload asked, but ASSET_STORE_USER / ASSET_STORE_PASSWORD are not set");
+            if (!upload) { Say("SKIP no ASSET_STORE_USER / ASSET_STORE_PASSWORD and no Uploader session: nothing asked of the Asset Store"); return 0; }
+            return Fail("upload asked, but ASSET_STORE_USER / ASSET_STORE_PASSWORD are not set and the Uploader has no session");
         }
         if (string.IsNullOrEmpty(id)) return Fail("no package id (-packageId or ASSET_STORE_PACKAGE_ID: the package's id on publisher.unity.com)");
         if (string.IsNullOrEmpty(version)) return Fail("no version to check the draft against (-packageVersion or ASSET_STORE_VERSION)");
 
         var client = new AssetStoreClient();
         var api = new AssetStoreApi(client);
-        var auth = await api.Authenticate(new CredentialsAuthentication(s_User, pass));
+        var auth = await api.Authenticate(session != "" ? new SessionAuthentication(session)
+                                        : cloud != "" ? new CloudTokenAuthentication(cloud)
+                                        : (IAuthenticationType)new CredentialsAuthentication(s_User, pass));
         if (!auth.Success) return Fail("login refused: " + Clean(auth.Exception?.Message));
         Say("logged in" + (auth.User.IsPublisher ? ", a publisher account" : ""));
         if (!auth.User.IsPublisher) return Fail("the account is not a publisher account");
