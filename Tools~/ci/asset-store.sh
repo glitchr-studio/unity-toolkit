@@ -92,6 +92,9 @@ deps["io.glitchr.toolkit"] = "file:" + toolkit
 for k, d in zip(names, dirs): deps[k] = "file:" + d
 for need in json.load(open(profile_path)).get("assetsNeed", []):
     k, _, v = need.partition("@"); deps.setdefault(k, v)
+# what the release installs from Git on the customer's side resolves the same way here (the toolkit stays this one)
+for src in json.load(open(profile_path)).get("installFrom", []):
+    k, _, v = src.partition("@"); deps.setdefault(k, v)
 deps.setdefault("com.unity.test-framework", "1.5.1")
 m["testables"] = names
 json.dump(m, open(path, "w"), indent=2)
@@ -108,12 +111,30 @@ if [ -n "$(compile_errors "$LOG/compile.log")" ]; then
   compile_errors "$LOG/compile.log"; summary "- FAIL the scripts do not compile (logs/compile.log)"; exit 1
 fi
 
-if [ "$RUN_TESTS" = 1 ]; then
-  echo "== EditMode tests"
+# The packages' own test assemblies (an asmdef under a shipped package that needs the test framework): the demo folders'
+# tests, which never ship, are not what a release is judged on.
+TEST_ASSEMBLIES="$(python3 - "${PACKAGE_DIRS[@]}" <<'PY'
+import json, os, sys
+names = []
+for root in sys.argv[1:]:
+    for d, sub, files in os.walk(root):
+        sub[:] = [x for x in sub if not x.endswith("~") and not x.startswith(".")]   # what Unity never compiles
+        for f in files:
+            if f.endswith(".asmdef"):
+                a = json.load(open(os.path.join(d, f), encoding="utf-8-sig"))
+                if "UNITY_INCLUDE_TESTS" in a.get("defineConstraints", []) or "nunit.framework.dll" in a.get("precompiledReferences", []):
+                    names.append(a["name"])
+print(";".join(sorted(set(names))))
+PY
+)"
+if [ "$RUN_TESTS" = 1 ] && [ -z "$TEST_ASSEMBLIES" ]; then
+  echo "== no test assembly in the packages"; summary "- tests: none in the packages"
+elif [ "$RUN_TESTS" = 1 ]; then
+  echo "== EditMode tests: $TEST_ASSEMBLIES"
   set +e
   # With the graphics device: tests that draw (materials, cameras, render textures) crash Unity under -nographics
-  "$UNITY_EDITOR" -batchmode -projectPath "$PROJECT" -runTests -testPlatform EditMode -testResults "$OUT/tests.xml" \
-    -logFile "$LOG/tests.log"
+  "$UNITY_EDITOR" -batchmode -projectPath "$PROJECT" -runTests -testPlatform EditMode -assemblyNames "$TEST_ASSEMBLIES" \
+    -testResults "$OUT/tests.xml" -logFile "$LOG/tests.log"
   rc=$?
   set -e
   read -r total passed failed skipped < <(python3 - "$OUT/tests.xml" <<'PY'

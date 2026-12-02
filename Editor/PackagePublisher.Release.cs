@@ -17,6 +17,10 @@
 //                                                 customer may import or leave out), with their .meta files; unitypackage only
 //     "assetsNeed": ["com.unity.ugui@2.0.0"],     packages those folders use (name@version, Unity's or public), added to
 //                                                 the manifest Unity merges on import
+//     "installFrom": ["io.glitchr.store@https://github.com/glitchr-forge/unity-store.git#v1.9.1"],
+//                                                 packages the customer's manifest gets from a public Git address on
+//                                                 import (name@url), in place of the version a package.json asks for:
+//                                                 Unity resolves package.json dependencies from registries only
 //     "exclude": ["*.psd", "Docs~/"],             .publishignore lines for every package and every assets folder
 //     "forbid": [], "forbidInDlls": [],           as a package's "publish" section
 //     "assetStoreNaming": true,
@@ -61,6 +65,7 @@ public static partial class PackagePublisher
         public ReleasePackage[] packages = new ReleasePackage[0];
         public string[] assets = new string[0];
         public string[] assetsNeed = new string[0];
+        public string[] installFrom = new string[0];
         public string[] exclude = new string[0];
         public string[] forbid = new string[0];
         public string[] forbidInDlls = new string[0];
@@ -164,6 +169,13 @@ public static partial class PackagePublisher
             string name = need.Substring(0, at), v = need.Substring(at + 1);
             if (!name.StartsWith("com.unity.") && !release.publicPackages.Contains(name)) { problems.Add($"assetsNeed {name}: neither Unity's nor public"); continue; }
             if (!dependencies.TryGetValue(name, out string had) || Newer(v, had)) dependencies[name] = v;
+        }
+        // Packages the customer gets from a Git address, whatever version a package.json names.
+        foreach (string from in release.installFrom ?? new string[0])
+        {
+            int at = (from ?? "").IndexOf('@');
+            if (at <= 0 || at == from.Length - 1) { problems.Add($"installFrom \"{from}\": write name@url"); continue; }
+            dependencies[from.Substring(0, at)] = from.Substring(at + 1);
         }
         // A package installed from a Git address must be readable by anyone: a private repository fails every customer's import.
         foreach (var d in dependencies)
