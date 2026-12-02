@@ -10,7 +10,7 @@ Unity 6000.0 or newer.
 Package Manager ▸ **+** ▸ **Install package from git URL…**:
 
 ```
-https://github.com/glitchr-studio/unity-toolkit.git#v0.3.0
+https://github.com/glitchr-studio/unity-toolkit.git#v0.6.0
 ```
 
 To work on the package itself, clone it and link the clone into each project instead

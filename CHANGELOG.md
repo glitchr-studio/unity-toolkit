@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+Glitch Art Toolkit is Forge Toolkit (`io.glitchr.toolkit`, the same package). Its branding is the pixel hammer: the
+store images (Icon, Card, Social media, Cover) and the Welcome logo, in the hammer's copper; the Welcome logo is 600
+pixels wide, twice the width the page draws it at, imported without mipmaps or compression and sampled by points,
+so its pixel art stays sharp.
 
 - The Cameras overlay without black bands, its names and buttons with icons: the preview is as high as its camera's
   picture at the panel's width (Unity letterboxed a 16:9 picture into whatever height was left), the panel as high
