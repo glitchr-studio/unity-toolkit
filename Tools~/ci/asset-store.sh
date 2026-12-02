@@ -69,7 +69,9 @@ echo "== $PRODUCT $VERSION: ${PACKAGES[*]}"
 summary "### $PRODUCT $VERSION"
 
 # A tag says which version it releases: it must be the one built.
-if [ "${GITHUB_REF_TYPE:-}" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+# (v1.2.3, or v1.2.3-suffix: a fork's own build of 1.2.3)
+TAGV="${GITHUB_REF_NAME#v}"
+if [ "${GITHUB_REF_TYPE:-}" = tag ] && [ "$TAGV" != "$VERSION" ] && [ "${TAGV#"$VERSION"-}" = "$TAGV" ]; then
   echo "The tag $GITHUB_REF_NAME does not match the version $VERSION"; summary "- FAIL tag $GITHUB_REF_NAME, version $VERSION"; exit 1
 fi
 
