@@ -27,9 +27,9 @@
   "and a package publisher."
  ],
  "iconBox": [
-  47,
-  52,
-  91
+  49,
+  64,
+  93
  ],
  "logoGradient": [
   "#f08a2a",
@@ -37,5 +37,6 @@
   "#b8461a"
  ],
  "logoWidth": 600,
- "markHeight": 216
+ "markHeight": 216,
+ "iconMark": "Forge_Toolkit_icon.png"
 }
