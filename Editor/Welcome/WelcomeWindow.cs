@@ -521,7 +521,7 @@ namespace GlitchArt.Studio
                 var mcp = !installed
                     ? new GUIContent("MCP · Get", $"Forge MCP is not in this project: {McpLink.GetLabel.ToLowerInvariant()}")
                     : new GUIContent(serving ? $"MCP ● :{McpLink.Port}" : "MCP ○ off",
-                        serving ? $"This editor is connected to AI tools at {McpLink.Url}. Click to disconnect it (you are asked first)." : "This editor is not connected to the MCP server. Click to connect it.");
+                        serving ? $"This editor is connected to MCP clients at {McpLink.Url}. Click to disconnect it (you are asked first)." : "This editor is not connected to the MCP server. Click to connect it.");
                 const float gap = 6f, arrow = 22f;
                 float pw = pill.CalcSize(text).x + 28f, mw = pill.CalcSize(mcp).x + 20f;
                 float total = Mathf.Min(room, pw + gap + mw + 2f + arrow);

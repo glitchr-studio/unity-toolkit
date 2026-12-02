@@ -113,7 +113,7 @@ namespace GlitchArt.Studio
             ("Scene toolbar scroll", "A docked Scene-view toolbar too long for the window scrolls."),
             ("Package publishing", "Right-click a package's folder ▸ Forge Toolkit ▸ Publish Package: raw, compiled, or compiled and obfuscated."),
             ("Asset Store", "Unity's Asset Store Publishing Tools added to the project, and a package uploaded into its draft from batch mode."),
-            ("Forge MCP", "Where Forge MCP is installed, two tools of the toolkit's own: Fast Play started from an AI tool, and C# compiled without a reload."),
+            ("Forge MCP", "Where Forge MCP is installed, two tools of the toolkit's own: Fast Play started from an MCP client, and C# compiled without a reload."),
             ("Welcome pages", "This page's layout is a contract (WelcomeWindow) every Forge plugin's own page derives from."),
             ("Tutorials", "A plugin's first steps as a page of numbered steps that tick themselves (TutorialWindow), the same in every plugin."),
         };

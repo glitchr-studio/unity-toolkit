@@ -1,7 +1,7 @@
 // RoslynRuntimeCompiler.cs
 // Single-file Unity tool for Editor+PlayMode dynamic C# compilation using Roslyn.
 // Features:
-// - EditorWindow GUI with a large text area for LLM-generated code
+// - EditorWindow GUI with a large text area for generated code
 // - Compile button (compiles in-memory using Roslyn)
 // - Run button (invokes a well-known entry point in the compiled assembly)
 // - Shows compile errors and runtime exceptions
@@ -19,7 +19,7 @@
 //
 // Usage:
 // - Window -> Roslyn Runtime Compiler
-// - Paste code into the big text area (or use LLM output pasted there)
+// - Paste code into the big text area (or generated code pasted there)
 // - Optionally set Entry Type (default AIGenerated) and Entry Method (default Run)
 // - Press "Compile". Compiler diagnostics appear below.
 // - In Play Mode, press "Run" to invoke the entry method. In Edit Mode it will attempt to run if valid.
@@ -45,7 +45,7 @@ public class RoslynRuntimeCompiler : MonoBehaviour
 {
     [TextArea(8, 20)]
     [Tooltip("Code to compile at runtime. Example class name: AIGenerated with public static void Run(GameObject host)")]
-    public string code = "using UnityEngine;\npublic class AIGenerated {\n    public static void Run(GameObject host) {\n        Debug.Log($\"Hello from AI - {host.name}\");\n        host.transform.Rotate(Vector3.up * 45f * Time.deltaTime);\n    }\n}";
+    public string code = "using UnityEngine;\npublic class Generated {\n    public static void Run(GameObject host) {\n        Debug.Log($\"Hello from {host.name}\");\n        host.transform.Rotate(Vector3.up * 45f * Time.deltaTime);\n    }\n}";
 
     [Tooltip("Fully qualified type name to invoke (default: AIGenerated)")]
     public string entryTypeName = "AIGenerated";
@@ -987,7 +987,7 @@ public class RoslynRuntimeCompilerWindow : EditorWindow
 
         EditorGUILayout.Space();
 
-        EditorGUILayout.LabelField("Code (paste LLM output here):");
+        EditorGUILayout.LabelField("Code (paste generated code here):");
         scrollPos = EditorGUILayout.BeginScrollView(scrollPos, GUILayout.Height(position.height * 0.55f));
         codeText = EditorGUILayout.TextArea(codeText, GUILayout.ExpandHeight(true));
         EditorGUILayout.EndScrollView();
