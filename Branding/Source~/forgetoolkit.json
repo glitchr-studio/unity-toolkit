@@ -3,19 +3,39 @@
  "second": "Toolkit",
  "join": false,
  "tagline": "The editor tools every Forge plugin shares",
- "icon": "gear_tools.png",
+ "icon": "Forge_Toolkit_sprite.png",
  "gradient": [
-  "#ffd23f",
-  "#ff7a1a",
-  "#e0301e"
+  "#ffb060",
+  "#fd8d26",
+  "#eb691e"
  ],
  "background": [
-  "#5a5e66",
-  "#1c1e22"
+  "#6e3416",
+  "#200d05"
  ],
  "file": "Forge Toolkit",
- "logoScale": 1.0,
+ "logoScale": 1.35,
  "twoLines": false,
  "iconTagline": false,
- "iconTwoLines": true
+ "iconTwoLines": true,
+ "pixel": true,
+ "packageName": "Forge Toolkit - Editor Tools for Unity",
+ "summaryText": "Forge Toolkit gathers the editor tools every Forge plugin shares: Scene-view and orbit cameras, an in-game HUD kit with step tours, Scene-view TextMesh Pro editing, a per-project Dock icon, a package publisher and MCP for Unity extensions.",
+ "summary": [
+  "Scene-view and orbit cameras, a HUD kit",
+  "with step tours, TextMesh Pro editing",
+  "and a package publisher."
+ ],
+ "iconBox": [
+  47,
+  52,
+  91
+ ],
+ "logoGradient": [
+  "#f08a2a",
+  "#e0661c",
+  "#b8461a"
+ ],
+ "logoWidth": 600,
+ "markHeight": 216
 }
