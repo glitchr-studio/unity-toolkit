@@ -94,7 +94,7 @@ namespace GlitchArt.Studio
 
         /// <summary>Whether this editor is connected to the MCP server.</summary>
         public static bool Running => Read(Bridge, "IsRunning", false);
-        /// <summary>The port AI tools reach this editor on: the address's (the bridge's own port is the old stdio one, 6400).</summary>
+        /// <summary>The port MCP clients reach this editor on: the address's (the bridge's own port is the old stdio one, 6400).</summary>
         public static int Port => Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Port : Read(Bridge, "CurrentPort", 0);
 
         public static string Url
@@ -107,7 +107,7 @@ namespace GlitchArt.Studio
             }
         }
 
-        /// <summary>Connects this editor, or disconnects it once the user confirms (AI tools lose this editor until it connects again).</summary>
+        /// <summary>Connects this editor, or disconnects it once the user confirms (MCP clients lose this editor until it connects again).</summary>
         public static void Toggle()
         {
             var bridge = Bridge;
@@ -115,7 +115,7 @@ namespace GlitchArt.Studio
             if (Running)
             {
                 if (!EditorUtility.DisplayDialog("Disconnect this editor from MCP?",
-                        "AI tools (Claude Code and the like) lose this editor until it connects again. The shared MCP server and the other editors keep running.",
+                        "MCP clients lose this editor until it connects again. The shared MCP server and the other editors keep running.",
                         "Disconnect", "Keep it connected"))
                     return;
                 Call(bridge, "StopAsync");
@@ -173,7 +173,7 @@ namespace GlitchArt.Studio
             else
             {
                 if (!EditorUtility.DisplayDialog("Add Forge MCP to this project?",
-                        $"Forge MCP lets AI tools (Claude Code and the like) drive this editor. It is a separate package: Unity will download it from\n{GitUrl}\nand add it to this project's Packages/manifest.json. It can be removed in the Package Manager.",
+                        $"Forge MCP lets MCP clients drive this editor. It is a separate package: Unity will download it from\n{GitUrl}\nand add it to this project's Packages/manifest.json. It can be removed in the Package Manager.",
                         "Add it", "Cancel"))
                     return;
                 UnityEditor.PackageManager.Client.Add(GitUrl);

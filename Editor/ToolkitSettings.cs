@@ -103,7 +103,7 @@ namespace GlitchArt.Studio
                 if (McpLink.Installed)
                 {
                     bool serving = McpLink.Running;
-                    bool serve = EditorGUILayout.Toggle(new GUIContent("This editor connected", "AI tools (Claude Code and the like) reach this editor through the MCP server. Disconnecting asks first; the shared server keeps running."), serving);
+                    bool serve = EditorGUILayout.Toggle(new GUIContent("This editor connected", "MCP clients reach this editor through the MCP server. Disconnecting asks first; the shared server keeps running."), serving);
                     if (serve != serving) McpLink.Toggle();
                     EditorGUILayout.LabelField("Address", serving ? McpLink.Url : "-");
                     if (GUILayout.Button("Open Forge MCP", GUILayout.Width(160f))) McpLink.OpenWindow();
