@@ -7,7 +7,8 @@ namespace GlitchArt.Studio
 {
     /// <summary>
     /// Cameras in the Scene view. Each is drawn as a model in three dimensions pointing the way it looks, its lens
-    /// where the camera is, the same size on the screen at any distance; a click on it selects the camera. The model
+    /// where the camera is, the same size on the screen at any distance (smaller where cameras stand close together,
+    /// so that their models do not run into one another); a click on it selects the camera. The model
     /// is a file: the toolkit's own reflex camera (Editor/Models/SceneCamera.obj, made by Tools~/make_camera_model.py)
     /// or any model of the project chosen in Project Settings > Forge Toolkit, which is fitted to the same length;
     /// its size on the screen is set there too (small by default, about an icon's).
@@ -142,6 +143,29 @@ namespace GlitchArt.Studio
 
         static bool Mine(Camera cam) => cam != null && cam.hideFlags == HideFlags.None && cam.cameraType == CameraType.Game;
 
+        /// <summary>
+        /// The length a camera's model may have before it would run into another camera's: half the way to the nearest
+        /// one. Seen from far, the models of cameras that stand together shrink with what they stand around, and do not
+        /// pile up larger than the scene itself. Without limit for a camera alone.
+        /// </summary>
+        static Camera[] all;
+        static double allAt;
+
+        static float Room(Camera cam)
+        {
+            float nearest = float.PositiveInfinity;
+            Vector3 here = cam.transform.position;
+            // (Every camera of the scene, the switched off too: looked up twice a second, not at every draw.)
+            if (all == null || EditorApplication.timeSinceStartup - allAt > 0.5)
+            {
+                all = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                allAt = EditorApplication.timeSinceStartup;
+            }
+            foreach (var other in all)
+                if (other != null && other != cam && Mine(other)) nearest = Mathf.Min(nearest, (other.transform.position - here).magnitude);
+            return nearest < 1e-4f ? float.PositiveInfinity : 0.5f * nearest; // two at one place: neither gives way
+        }
+
         // The six faces of the view, each by four of the corners.
         static readonly int[][] Faces = { new[] { 0, 1, 2, 3 }, new[] { 4, 5, 6, 7 }, new[] { 0, 1, 5, 4 }, new[] { 1, 2, 6, 5 }, new[] { 2, 3, 7, 6 }, new[] { 3, 0, 4, 7 } };
 
@@ -157,6 +181,7 @@ namespace GlitchArt.Studio
                 if (loaded != path) { parts.Clear(); parts.AddRange(Parts(path)); loaded = parts.Count > 0 ? path : null; }
                 // The same size on the screen at any distance (as a handle is), its lens where the camera is.
                 float size = HandleUtility.GetHandleSize(cam.transform.position) * Mathf.Clamp(ToolkitSettings.Current.sceneCameraSize, 0.05f, 2f);
+                size = Mathf.Min(size, Room(cam) / Length);
                 var place = Matrix4x4.TRS(cam.transform.position, cam.transform.rotation, Vector3.one * size);
                 foreach (var part in parts)
                 {
