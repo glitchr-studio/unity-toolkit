@@ -44,6 +44,9 @@ so its pixel art stays sharp.
   window in between; how far the download is shows on the line, and a line says to sign in when no account is.
   My Assets is opened only where that downloader cannot be had.
 - The Welcome page's Scene camera part is a table: each gesture's name, and what it does beside it.
+- The Welcome page's buttons: each one's title and line stand together in its middle, 8 points clear of its sides
+  (Marco). A short button's texts sat at the top of a button made tall for another's two lines, and a long title
+  touched the button's sides. The rows are as far apart as the columns (4 points).
 - The Cameras overlay without black bands, its names and buttons with icons: the preview is as high as its camera's
   picture at the panel's width (Unity letterboxed a 16:9 picture into whatever height was left), the panel as high
   as what it holds and at least 310 points wide; each row's name and each button has one of Unity's icons before its

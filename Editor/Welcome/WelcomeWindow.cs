@@ -379,8 +379,8 @@ namespace GlitchArt.Studio
             pill.normal.textColor = pill.hover.textColor = pill.active.textColor = pill.focused.textColor = Color.white;
             sectionTitle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleLeft };
             summaryStyle = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight };
-            buttonTitle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.LowerCenter, fontSize = 13, clipping = TextClipping.Clip };
-            buttonAbout = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.UpperCenter, fontSize = 11, clipping = TextClipping.Clip };
+            buttonTitle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 13, clipping = TextClipping.Clip, padding = new RectOffset(), margin = new RectOffset() };
+            buttonAbout = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 11, clipping = TextClipping.Clip, padding = new RectOffset(), margin = new RectOffset() };
             bigName = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 24 };
         }
 
@@ -559,39 +559,42 @@ namespace GlitchArt.Studio
         }
 
         // The buttons, two a row; one a row only when half the card is narrower than the project's setting (Project
-        // Settings > Forge Toolkit, 100 points by default). A title or a line under it too
-        // long for its button goes on two lines, every button of the grid then as tall as the tallest needs.
+        // Settings > Forge Toolkit, 100 points by default). A title or a line under it too long for its button goes
+        // on more lines; every button is as tall as the tallest needs, and each one's two texts stand together in
+        // its middle, 8 points clear of its sides.
         void ButtonGrid()
         {
             if (buttons.Length == 0) return;
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 GUILayout.Label("Open a window", EditorStyles.boldLabel);
+                const float gap = 4f, side = 8f, between = 1f, edge = 9f;
                 float card = EditorGUIUtility.currentViewWidth - 34f;
-                int perRow = (card - 4f) / 2f >= WelcomeSettings.ButtonMinWidth ? 2 : 1;
-                float inner = (card - (perRow - 1) * 4f) / perRow - 8f;
-                float widestTitle = 0f, widestAbout = 0f;
-                foreach (var b in buttons)
+                int perRow = (card - gap) / 2f >= WelcomeSettings.ButtonMinWidth ? 2 : 1;
+                float text = Mathf.Max(20f, (card - (perRow - 1) * gap) / perRow - 2f * side);
+                buttonTitle.wordWrap = buttonAbout.wordWrap = true;
+                var titles = new float[buttons.Length]; var abouts = new float[buttons.Length];
+                float tallest = 0f;
+                for (int i = 0; i < buttons.Length; i++)
                 {
-                    widestTitle = Mathf.Max(widestTitle, buttonTitle.CalcSize(new GUIContent(b.Title)).x);
-                    widestAbout = Mathf.Max(widestAbout, buttonAbout.CalcSize(new GUIContent(b.About)).x);
+                    titles[i] = buttonTitle.CalcHeight(new GUIContent(buttons[i].Title), text);
+                    abouts[i] = string.IsNullOrEmpty(buttons[i].About) ? 0f : buttonAbout.CalcHeight(new GUIContent(buttons[i].About), text);
+                    tallest = Mathf.Max(tallest, titles[i] + between + abouts[i]);
                 }
-                bool titleTwo = widestTitle > inner, aboutTwo = widestAbout > inner;
-                buttonTitle.wordWrap = titleTwo; buttonAbout.wordWrap = aboutTwo;
-                float titleHeight = titleTwo ? 36f : 22f, aboutHeight = aboutTwo ? 30f : 16f;
-                float height = titleHeight + aboutHeight + 4f;
+                float height = Mathf.Ceil(tallest + 2f * edge);
                 for (int i = 0; i < buttons.Length; i += perRow)
                 {
                     // A row takes the card's whole width, shared between its buttons.
-                    var row = GUILayoutUtility.GetRect(0f, height + 2f, GUILayout.ExpandWidth(true));
-                    float w = (row.width - (perRow - 1) * 4f) / perRow;
+                    var row = GUILayoutUtility.GetRect(0f, height + gap, GUILayout.ExpandWidth(true));
+                    float w = (row.width - (perRow - 1) * gap) / perRow;
                     for (int j = i; j < Mathf.Min(i + perRow, buttons.Length); j++)
                     {
                         var b = buttons[j];
-                        var rect = new Rect(row.x + (j - i) * (w + 4f), row.y, w, height);
+                        var rect = new Rect(row.x + (j - i) * (w + gap), row.y, w, height);
                         if (GUI.Button(rect, GUIContent.none)) b.Action?.Invoke();
-                        GUI.Label(new Rect(rect.x + 4f, rect.y + 1f, rect.width - 8f, titleHeight), b.Title, buttonTitle);
-                        GUI.Label(new Rect(rect.x + 4f, rect.y + 1f + titleHeight, rect.width - 8f, aboutHeight), b.About, buttonAbout);
+                        float top = Mathf.Round(rect.y + (height - (titles[j] + between + abouts[j])) / 2f);
+                        GUI.Label(new Rect(rect.x + side, top, rect.width - 2f * side, titles[j]), b.Title, buttonTitle);
+                        if (abouts[j] > 0f) GUI.Label(new Rect(rect.x + side, top + titles[j] + between, rect.width - 2f * side, abouts[j]), b.About, buttonAbout);
                     }
                 }
                 GUILayout.Space(2f);
