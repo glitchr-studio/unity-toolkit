@@ -49,7 +49,7 @@ static class AssetStoreToolsInstaller
     // over the editor when one is out. Their own preference for it (AST_CheckForUpdates, in the project's PlayerPrefs)
     // is turned off here at every load, before their check runs on the editor's first update. Their preferences, once
     // read, are held in memory, so the copy held there (if any yet) is turned off too. The toolkit's Welcome page says
-    // which version is installed and which is out, and upgrades (ToolkitWelcome, "Asset Store Tools").
+    // which version is installed and which is out, and upgrades with one button (ToolkitWelcome, "Asset Store Tools").
     const string UpdateCheckPref = "AST_CheckForUpdates";
     const string LatestUrl = "https://api.assetstore.unity3d.com/package/latest-version/115";
     const string LatestKey = "GlitchArtStudio.AssetStoreToolsLatest";
@@ -134,15 +134,134 @@ static class AssetStoreToolsInstaller
     public static bool DownloadIsNewer =>
         Version.TryParse(Installed ?? "", out var have) && Version.TryParse(Downloaded ?? "", out var got) && got > have;
 
+    const long StoreId = 115; // the tools' product on the Asset Store
+    const string UpgradingKey = "GlitchArtStudio.AssetStoreToolsUpgrading";
+    static string s_Problem;
+    static double s_Asked;
+
+    /// <summary>Whether an upgrade is under way: the newest copy being downloaded, to be installed when it is in.</summary>
+    public static bool Upgrading => SessionState.GetBool(UpgradingKey, false);
+
+    /// <summary>How far the download is, 0 to 1; 0 when none is under way.</summary>
+    public static float Progress { get; private set; }
+
+    /// <summary>Why the last upgrade did not go through; null when it did or none was asked for.</summary>
+    public static string Problem => s_Problem;
+
     /// <summary>
-    /// Upgrades the tools. The downloaded copy, when newer than the installed one, is imported (Unity's import window
-    /// shows what changes). Otherwise the Package Manager is opened on My Assets, searched for the tools, where
-    /// Download (or Update) fetches the newest; this page then offers to install it. The tools are an embedded package
-    /// (the .unitypackage puts them in Packages/), which the Package Manager's In Project list cannot update.
+    /// Upgrades the tools, with no window in between. The downloaded copy, when newer than the installed one, is
+    /// installed at once. Otherwise the newest is downloaded from the Asset Store by the Package Manager's own
+    /// downloader (the account signed in to the editor; its window is not opened) and installed when it is in. Only
+    /// when that downloader cannot be had is the Package Manager opened on My Assets, searched for the tools. The
+    /// tools are an embedded package (the .unitypackage puts them in Packages/), which the Package Manager's In
+    /// Project list cannot update.
     /// </summary>
     public static void Upgrade()
     {
-        if (DownloadIsNewer || (Installed == null && Downloaded != null)) { AssetDatabase.ImportPackage(StoreCopy(), true); return; }
+        s_Problem = null;
+        if (DownloadIsNewer || (Installed == null && Downloaded != null)) { Install(); return; }
+        if (Upgrading) return;
+        if (!StartDownload(out string problem))
+        {
+            if (problem != null) { s_Problem = problem; return; }
+            OpenMyAssets();
+            return;
+        }
+        SessionState.SetBool(UpgradingKey, true);
+        s_Asked = EditorApplication.timeSinceStartup;
+        EditorApplication.update += WatchDownload;
+    }
+
+    // A download outlives a reload of the scripts; the watch on it is taken up again.
+    [InitializeOnLoadMethod]
+    static void WatchAgain()
+    {
+        if (!Upgrading) return;
+        s_Asked = EditorApplication.timeSinceStartup;
+        EditorApplication.update += WatchDownload;
+    }
+
+    static void Install()
+    {
+        string file = StoreCopy();
+        if (file == null) return;
+        Debug.Log("[Forge Toolkit] Installing the Asset Store Publishing Tools " + Downloaded + " (" + file + ").");
+        AssetDatabase.ImportPackage(file, false);
+    }
+
+    static void WatchDownload()
+    {
+        object operation = Downloader(out _) is object manager ? Call(manager, "GetDownloadOperation", (long?)StoreId) : null;
+        bool running = operation != null && (Get(operation, "isInProgress") is bool busy && busy);
+        if (running)
+        {
+            Progress = Get(operation, "progressPercentage") is float done ? Mathf.Clamp01(done) : 0f;
+            s_Asked = EditorApplication.timeSinceStartup;
+            UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+            return;
+        }
+        string error = operation != null ? Get(operation, "errorMessage") as string : null;
+        bool ready = DownloadIsNewer || (Installed == null && Downloaded != null);
+        // Between the asking and the download's first sign there is nothing to see: waited for, not for ever.
+        if (!ready && string.IsNullOrEmpty(error) && EditorApplication.timeSinceStartup - s_Asked < 20.0) return;
+        EditorApplication.update -= WatchDownload;
+        SessionState.SetBool(UpgradingKey, false);
+        Progress = 0f;
+        if (ready) Install();
+        else s_Problem = string.IsNullOrEmpty(error) ? "The Asset Store did not send the tools." : error;
+        UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+    }
+
+    // The Package Manager's downloader of Asset Store packages (internal: ServicesContainer > IAssetStoreDownloadManager),
+    // which signs the request with the editor's account and puts the file where My Assets > Download puts it.
+    static object Downloader(out Type contract)
+    {
+        contract = null;
+        try
+        {
+            var assembly = typeof(UnityEditor.PackageManager.UI.Window).Assembly;
+            var container = assembly.GetType("UnityEditor.PackageManager.UI.Internal.ServicesContainer");
+            contract = assembly.GetType("UnityEditor.PackageManager.UI.Internal.IAssetStoreDownloadManager");
+            if (container == null || contract == null) return null;
+            const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                                                       System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.FlattenHierarchy;
+            object services = container.GetProperty("instance", Any)?.GetValue(null);
+            var resolve = container.GetMethod("Resolve", Any);
+            return services == null || resolve == null ? null : resolve.MakeGenericMethod(contract).Invoke(services, null);
+        }
+        catch (Exception) { return null; }
+    }
+
+    // False with no problem: the downloader is not there (another Unity), and My Assets is opened instead.
+    static bool StartDownload(out string problem)
+    {
+        problem = null;
+        object manager = Downloader(out Type contract);
+        var download = contract?.GetMethod("Download", new[] { typeof(System.Collections.Generic.IEnumerable<long>) });
+        if (manager == null || download == null) return false;
+        if (string.IsNullOrEmpty(CloudProjectSettings.accessToken)) { problem = "Sign in to Unity (the account button of the editor) to download the tools."; return false; }
+        try
+        {
+            if (download.Invoke(manager, new object[] { new[] { StoreId } }) is bool started && !started) { problem = "The Asset Store did not start the download."; return false; }
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    static object Call(object target, string method, params object[] arguments)
+    {
+        try { return target.GetType().GetMethod(method, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(target, arguments); }
+        catch (Exception) { return null; }
+    }
+
+    static object Get(object target, string property)
+    {
+        try { return target.GetType().GetProperty(property, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(target); }
+        catch (Exception) { return null; }
+    }
+
+    static void OpenMyAssets()
+    {
         try
         {
             var window = typeof(UnityEditor.PackageManager.UI.Window).Assembly.GetType("UnityEditor.PackageManager.UI.PackageManagerWindow");

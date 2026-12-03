@@ -52,27 +52,32 @@ namespace GlitchArt.Studio
 
         static readonly string[] CameraNames = { "Default", "Scene", "Orbital" };
 
+        // The camera to choose, then what it does as the table "Also in the toolkit" is: a gesture's name in the first
+        // column, what it does beside it. The popup starts where that second column does.
         void CameraPart()
         {
+            GUILayout.Space(2f);
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.Space(Indent);
-                GUILayout.Label("Camera", GUILayout.Width(120f));
+                GUILayout.Label("Camera", EditorStyles.boldLabel, GUILayout.Width(ItemNameWidth));
                 int was = (int)SceneCamera.Mode;
                 int chosen = EditorGUILayout.Popup(was, CameraNames, GUILayout.Width(120f));
                 if (chosen != was) SceneCamera.Mode = (SceneCameraMode)chosen;
                 GUILayout.FlexibleSpace();
             }
-            Note(SceneCamera.Mode switch
+            GUILayout.Space(2f);
+            switch (SceneCamera.Mode)
             {
-                SceneCameraMode.Scene => "<b>Scene</b>, for maps and levels: drag slides, Option + drag turns.",
-                SceneCameraMode.Orbital => "<b>Orbital</b>, for an object seen from all sides: drag turns, Option + drag slides.",
-                _ => "<b>Default</b>: Unity's own camera and selection.",
-            });
-            if (SceneCamera.Mode == SceneCameraMode.Default) return;
-            Note("<b>Wheel</b>: zooms toward the pointer.");
-            Note("<b>Turning</b>: round the selected object (Orbital), else round what the pointer is on.");
-            Note("<b>Click</b>: the top object, then one level down a click. <b>Shift + click</b>: back up. <b>Shift + drag</b>: rectangle.");
+                case SceneCameraMode.Scene: Item("Scene", "For maps and levels: drag slides, Option + drag turns."); break;
+                case SceneCameraMode.Orbital: Item("Orbital", "For an object seen from all sides: drag turns, Option + drag slides."); break;
+                default: Item("Default", "Unity's own camera and selection."); return;
+            }
+            Item("Wheel", "Zooms toward the pointer.");
+            Item("Turning", "Round the selected object (Orbital), else round what the pointer is on.");
+            Item("Click", "The top object, then one level down a click.");
+            Item("Shift + click", "Back up a level.");
+            Item("Shift + drag", "Selects with a rectangle.");
         }
 
         // Unity's Asset Store Publishing Tools: the version installed, the newest out, and the upgrade, here in place of
@@ -84,25 +89,36 @@ namespace GlitchArt.Studio
             return AssetStoreToolsInstaller.Outdated ? $"{have} · {AssetStoreToolsInstaller.Latest} out" : have;
         }
 
+        // One line: the version here, and the one button there is to press, if any. The downloaded copy and the
+        // newest are not listed: the button says which version it installs.
         void StoreToolsPart()
         {
-            string have = AssetStoreToolsInstaller.Installed, newest = AssetStoreToolsInstaller.Latest;
-            Row("Installed", have ?? "not installed");
-            Row("Latest", newest ?? "asking the Asset Store...");
-            string downloaded = AssetStoreToolsInstaller.Downloaded;
-            if (downloaded != null) Row("Downloaded", downloaded);
+            string have = AssetStoreToolsInstaller.Installed, newest = AssetStoreToolsInstaller.Latest, downloaded = AssetStoreToolsInstaller.Downloaded;
+            bool ready = AssetStoreToolsInstaller.DownloadIsNewer || (have == null && downloaded != null);
+            bool wanted = ready || have == null || AssetStoreToolsInstaller.Outdated;
+            string goal = AssetStoreToolsInstaller.Outdated || !ready ? newest : downloaded;
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.Space(Indent);
-                bool outdated = AssetStoreToolsInstaller.Outdated, ready = AssetStoreToolsInstaller.DownloadIsNewer || (have == null && downloaded != null);
-                string label = ready ? $"Install {downloaded}" : have == null || outdated ? $"Download {newest ?? "the tools"}" : "Up to date";
-                string tip = ready ? "Imports the copy downloaded from the Asset Store into Packages/"
-                                   : "Opens My Assets in the Package Manager on the tools: Download there, then Install here";
-                using (new EditorGUI.DisabledScope(!ready && have != null && !outdated))
-                    if (GUILayout.Button(new GUIContent(label, tip), EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+                GUILayout.Label("Version", EditorStyles.boldLabel, GUILayout.Width(ItemNameWidth));
+                GUILayout.Label(have ?? "not installed", GUILayout.ExpandWidth(false));
+                GUILayout.Space(8f);
+                if (AssetStoreToolsInstaller.Upgrading)
+                {
+                    float done = AssetStoreToolsInstaller.Progress;
+                    GUILayout.Label(done > 0f ? $"downloading {goal}, {Mathf.RoundToInt(done * 100f)} %" : $"downloading {goal}...", EditorStyles.miniLabel);
+                }
+                else if (wanted)
+                {
+                    string label = have == null ? $"Install {goal ?? "the tools"}" : $"Update to {goal ?? "the newest"}";
+                    if (GUILayout.Button(new GUIContent(label, "Downloads the tools from the Asset Store, with the account signed in to the editor, and installs them into Packages/"),
+                            EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
                         AssetStoreToolsInstaller.Upgrade();
+                }
+                else GUILayout.Label(newest == null ? "" : "up to date", EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
             }
+            if (AssetStoreToolsInstaller.Problem != null) Note(AssetStoreToolsInstaller.Problem);
         }
 
         // What has no window of its own.
