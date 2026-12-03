@@ -7,6 +7,43 @@ store images (Icon, Card, Social media, Cover) and the Welcome logo, in the hamm
 pixels wide, twice the width the page draws it at, imported without mipmaps or compression and sampled by points,
 so its pixel art stays sharp.
 
+- Find in the scene (`SceneFind`): Cmd/Ctrl + F in the Hierarchy, the Inspector, the Scene view or the Game view
+  opens a find bar (also Tools > Forge Toolkit > Find in Scene). What is typed is looked for in the open scenes, or
+  the prefab being edited: objects' names, their components, and the components' variables by their Inspector name
+  or their name in the code ("Move Speed", "moveSpeed" and "m_MoveSpeed" are one), inactive objects too. Every
+  object with a match is tinted in the Hierarchy, and what holds one has a line at its left. Tab or Enter goes to
+  the next match, Shift with them to the one before, round and round: its object is selected and shown in the
+  Hierarchy, its component unfolded and its variable pointed at in the Inspector (Unity's highlight). Esc closes.
+  The keys have a shortcut context of their own, so Edit > Find keeps Cmd/Ctrl + F in the other windows; they can
+  be changed in Unity's Shortcuts window. A list's items and a vector's parts are not matches; 500 matches at most.
+  Several words, a space between them, must all be found: in the match's own name or in the names of what it is in
+  ("rotation ecal": the Rotation of the objects named Ecal); one of them at least in its own name, so a word that
+  is only an object's does not list all that object holds. The bar is in the editor's colours, with the editor's
+  own search field and each match's icon; it is moved by its grip (or anywhere on it outside the field) and opens
+  again where it was left, kept inside the editor's window. Tests: SceneFindTests (12).
+- Scene Picture (`ScenePicture`): Tools > Forge Toolkit > Scene Picture saves a Scene view as a PNG or an SVG, on
+  no background unless asked, as large as the view, twice or four times. What is see-through in the view is
+  see-through in the file: the view is drawn twice, on black and on white, by a hidden camera where the view's is,
+  and what differs between the two is the background showing through (right for every blending, the additive
+  included). Edges are smoothed by drawing at twice the size and averaging, where that fits. The picture can be
+  taken through a camera of the scene: its place and lens, the view's size and way of drawing. The SVG holds the
+  PNG as one image; it is not the scene redrawn as shapes. A project sets its own drawing for a picture in
+  `ScenePicture.Taking` and undoes it in `Taken` (a grid of its own left out, widths that are in pixels).
+  Tests: ScenePictureTests (7).
+- Cameras in the Hierarchy (`HierarchyCameras`): a camera's line has a camera before its name, in place of the
+  cube. A double click on it sends the Scene view travelling to where that camera is, to see what it sees (its
+  height without perspective, its angle with). With the pointer on the line, a small camera in the Hierarchy's
+  left column, in a third place beside the eye and the hand, saves a picture of the scene from that camera as an
+  SVG. A project adds lines with an icon of their own (`Icons`), lines that are pictured as the Scene view shows
+  them (`Pictured`) and its own way of looking through its cameras (`Looks`).
+- Camera models in the Scene view are no longer than half the way to the nearest other camera: seen from far, the
+  models of cameras that stand together shrink with what they stand around, and do not pile up larger than the
+  scene. A camera alone keeps its size on the screen.
+- Asset Store Tools on the Welcome page: one line, the version installed and one button. The button downloads the
+  newest with the Package Manager's own downloader (the account signed in to the editor) and installs it, with no
+  window in between; how far the download is shows on the line, and a line says to sign in when no account is.
+  My Assets is opened only where that downloader cannot be had.
+- The Welcome page's Scene camera part is a table: each gesture's name, and what it does beside it.
 - The Cameras overlay without black bands, its names and buttons with icons: the preview is as high as its camera's
   picture at the panel's width (Unity letterboxed a 16:9 picture into whatever height was left), the panel as high
   as what it holds and at least 310 points wide; each row's name and each button has one of Unity's icons before its
