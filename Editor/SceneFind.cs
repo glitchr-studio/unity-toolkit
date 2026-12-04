@@ -15,7 +15,8 @@ namespace Forge.Toolkit
     /// bar. What is typed is looked for in the open scenes (or the prefab being edited): the objects' names, their
     /// components and the components' variables as the Inspector names them. Several words, a space between them,
     /// must all be found: in the match's own name or in the names of what it is in ("rotation ecal": the Rotation
-    /// of the objects named Ecal). The bar is moved by its grip, and opens again where it was left.
+    /// of the objects named Ecal). The bar is an overlay of the Scene view, moved, docked and put away as Unity's
+    /// own are; where no Scene view is open it is a window of its own.
     /// Every object with a match is tinted in
     /// the Hierarchy; Tab goes to the next match (Shift + Tab to the one before): its object is selected and shown
     /// in the Hierarchy, its component unfolded and its variable pointed at in the Inspector. Esc closes the bar.
@@ -316,114 +317,73 @@ namespace Forge.Toolkit
     }
 
     /// <summary>
-    /// The find bar of <see cref="SceneFind"/>: the editor's own search field, how many matches, and their list
-    /// under it, in the editor's colours. Dragged by its grip (or anywhere on the bar outside the field), and
-    /// opened again where it was left.
+    /// The find bar of <see cref="SceneFind"/> itself: the editor's own search field, how many matches, and their
+    /// list under it. Shown in the Scene view as an overlay (<see cref="SceneFindOverlay"/>), or in a window of
+    /// its own where no Scene view is open (<see cref="SceneFindWindow"/>).
     /// </summary>
-    public class SceneFindWindow : EditorWindow
+    public sealed class SceneFindBar : VisualElement
     {
-        const float Width = 480f, Bar = 32f, Row = 22f;
-        const int Rows = 9;
-        const string PlaceKey = "ForgeToolkit.SceneFind.Place";
-        static Color Back => EditorGUIUtility.isProSkin ? new Color(0.22f, 0.22f, 0.22f) : new Color(0.78f, 0.78f, 0.78f);
-        static Color Line => EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.5f, 0.5f, 0.5f);
-        static Color Faint => EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.5f) : new Color(0f, 0f, 0f, 0.55f);
+        public const float Width = 480f, Bar = 32f, Row = 22f;
+        public const int Rows = 9;
+        internal static Color Faint => EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.5f) : new Color(0f, 0f, 0f, 0.55f);
+        internal static Color Line => EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.5f, 0.5f, 0.5f);
 
-        [SerializeField] string query = "";
-        TextField field; Label count; ListView list;
+        string query = "";
+        readonly TextField field; readonly Label count; readonly ListView list;
         List<SceneFind.Hit> hits = new List<SceneFind.Hit>();
         int at = -1;
-        // The bar's top left corner on the screen: where it was opened or dragged to. (Kept here: a window just
-        // opened does not say where it is yet, and its height changes with every search.)
-        [SerializeField] Vector2 corner;
+        readonly Action close;
+
+        /// <summary>The line of the field, the count and the close button: what a window is taken and moved by.</summary>
+        public VisualElement Top { get; }
 
         /// <summary>The matches listed, and which one the bar is on (-1 before the first Tab).</summary>
         public IReadOnlyList<SceneFind.Hit> Hits => hits;
         public int At => at;
+        /// <summary>What is typed.</summary>
+        public string Query => query;
+        /// <summary>How high the bar is with its list, as it is now: told when it changes.</summary>
+        public float Height => Bar + Mathf.Min(hits.Count, Rows) * Row + (hits.Count > 0 ? 4f : 0f);
+        public event Action<float> Resized;
 
-        /// <summary>Opens the bar where it was left, else under the top of the editor's window (or takes the keys back to it, its text selected).</summary>
-        public static SceneFindWindow Open()
+        /// <param name="text">What it looks for from the start.</param>
+        /// <param name="close">What its cross and Esc do.</param>
+        /// <param name="grip">A grip at its left, where what holds it has none of its own to be moved by.</param>
+        public SceneFindBar(string text, Action close, bool grip)
         {
-            var open = Resources.FindObjectsOfTypeAll<SceneFindWindow>();
-            var window = open.Length > 0 ? open[0] : null;
-            if (window == null)
+            query = text ?? "";
+            this.close = close;
+            style.width = Width;
+
+            Top = new VisualElement();
+            Top.style.flexDirection = FlexDirection.Row; Top.style.alignItems = Align.Center;
+            Top.style.height = Bar - 2f; Top.style.flexShrink = 0; Top.style.paddingLeft = 2; Top.style.paddingRight = 4;
+            Add(Top);
+
+            if (grip)
             {
-                window = CreateInstance<SceneFindWindow>();
-                window.corner = Place(EditorGUIUtility.GetMainWindowPosition());
-                window.position = new Rect(window.corner, new Vector2(Width, Bar));
-                window.ShowPopup();
+                var handle = new Label("⋮⋮") { tooltip = "Drag to move the find bar" };
+                handle.style.color = Faint; handle.style.width = 16; handle.style.flexShrink = 0; handle.style.fontSize = 13;
+                handle.style.unityTextAlign = TextAnchor.MiddleCenter; handle.style.letterSpacing = -4;
+                Top.Add(handle);
             }
-            window.Focus();
-            window.TakeKeys();
-            return window;
-        }
-
-        /// <summary>
-        /// Where the bar opens in the editor's window: where it was last dragged to, kept inside the window (a
-        /// screen unplugged, the window made smaller); under the middle of its top when it was never moved.
-        /// </summary>
-        public static Vector2 Place(Rect main)
-        {
-            var place = new Vector2(Mathf.Round(main.center.x - Width / 2f), main.y + 96f);
-            string[] kept = EditorPrefs.GetString(PlaceKey, "").Split(';');
-            if (kept.Length == 2 && float.TryParse(kept[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
-                                 && float.TryParse(kept[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
-                place = new Vector2(x, y);
-            return Inside(place, main);
-        }
-
-        /// <summary>A place for the bar's top left corner that leaves the whole bar inside the editor's window.</summary>
-        public static Vector2 Inside(Vector2 place, Rect main) => new Vector2(
-            Mathf.Clamp(place.x, main.xMin, Mathf.Max(main.xMin, main.xMax - Width)),
-            Mathf.Clamp(place.y, main.yMin, Mathf.Max(main.yMin, main.yMax - Bar)));
-
-        static void Keep(Vector2 place) => EditorPrefs.SetString(PlaceKey,
-            place.x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + place.y.ToString(System.Globalization.CultureInfo.InvariantCulture));
-
-        void TakeKeys()
-        {
-            if (field == null) return;
-            field.schedule.Execute(() => { field.Focus(); field.SelectAll(); });
-        }
-
-        void OnEnable() => EditorApplication.hierarchyChanged += Again;
-        void OnDisable() { EditorApplication.hierarchyChanged -= Again; SceneFind.Forget(); }
-
-        void CreateGUI()
-        {
-            var root = rootVisualElement;
-            root.style.backgroundColor = Back;
-            root.style.borderLeftWidth = root.style.borderRightWidth = root.style.borderTopWidth = root.style.borderBottomWidth = 1;
-            root.style.borderLeftColor = root.style.borderRightColor = root.style.borderTopColor = root.style.borderBottomColor = Line;
-
-            var bar = new VisualElement();
-            bar.style.flexDirection = FlexDirection.Row; bar.style.alignItems = Align.Center;
-            bar.style.height = Bar - 2f; bar.style.flexShrink = 0; bar.style.paddingLeft = 2; bar.style.paddingRight = 4;
-            root.Add(bar);
-
-            // The grip: what the bar is moved by (a popup has no title to take it by).
-            var grip = new Label("\u22EE\u22EE") { tooltip = "Drag to move the find bar" };
-            grip.style.color = Faint; grip.style.width = 16; grip.style.flexShrink = 0; grip.style.fontSize = 13;
-            grip.style.unityTextAlign = TextAnchor.MiddleCenter; grip.style.letterSpacing = -4;
-            bar.Add(grip);
-            Movable(bar);
 
             // The editor's own search field (its magnifier, its cross that empties it), as in the Hierarchy and the Project window.
             var search = new UnityEditor.UIElements.ToolbarSearchField { value = query };
             search.style.flexGrow = 1; search.style.flexShrink = 1; search.style.width = StyleKeyword.Auto;
             search.RegisterValueChangedCallback(changed => { query = changed.newValue; Search(); });
-            bar.Add(search);
+            Top.Add(search);
             field = search.Q<TextField>();
             if (field != null) field.textEdition.placeholder = "Find an object, a component or a variable; a space between words narrows";
 
             count = new Label();
             count.style.color = Faint; count.style.marginLeft = 6; count.style.marginRight = 4; count.style.flexShrink = 0;
-            bar.Add(count);
+            Top.Add(count);
 
-            var close = new Button(Close) { text = "×", tooltip = "Close (Esc)", focusable = false };
-            close.style.width = 20; close.style.height = 18; close.style.fontSize = 14;
-            close.style.paddingLeft = close.style.paddingRight = close.style.paddingTop = close.style.paddingBottom = 0;
-            bar.Add(close);
+            var cross = new Button(() => this.close?.Invoke()) { text = "×", tooltip = "Close (Esc)", focusable = false };
+            cross.style.width = 20; cross.style.height = 18; cross.style.fontSize = 14;
+            cross.style.paddingLeft = cross.style.paddingRight = cross.style.paddingTop = cross.style.paddingBottom = 0;
+            Top.Add(cross);
 
             list = new ListView
             {
@@ -438,54 +398,24 @@ namespace Forge.Toolkit
                 if (list.selectedIndex >= 0 && list.selectedIndex != at) Go(list.selectedIndex);
                 TakeKeys(false);
             };
-            root.Add(list);
+            Add(list);
 
             // Before the text field or the focus ring take them: Tab and Enter walk the matches, Esc closes.
-            root.RegisterCallback<KeyDownEvent>(Key, TrickleDown.TrickleDown);
-            root.RegisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
+            RegisterCallback<KeyDownEvent>(Key, TrickleDown.TrickleDown);
+            RegisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
+            // The scene changing under the bar is followed while the bar is shown.
+            RegisterCallback<AttachToPanelEvent>(_ => { EditorApplication.hierarchyChanged -= Again; EditorApplication.hierarchyChanged += Again; });
+            RegisterCallback<DetachFromPanelEvent>(_ => EditorApplication.hierarchyChanged -= Again);
 
             Search();
-            TakeKeys();
         }
 
-        // The bar taken by its grip, or anywhere that is not the field or a button, and dragged: the window follows
-        // the pointer on the screen, and where it is let go is where it opens the next time.
-        void Movable(VisualElement bar)
+        /// <summary>The keys go to the field; with <paramref name="select"/>, its text selected, to be typed over.</summary>
+        public void TakeKeys(bool select = true)
         {
-            bool held = false;
-            Vector2 grabbed = default;
-            Vector2 OnScreen(Vector2 inWindow) => corner + inWindow;
-            bar.RegisterCallback<PointerDownEvent>(down =>
-            {
-                if (down.button != 0) return;
-                for (var over = down.target as VisualElement; over != null && over != bar; over = over.parent)
-                    if (over is TextField || over is Button || over is UnityEditor.UIElements.ToolbarSearchField) return;
-                held = true;
-                grabbed = down.position;
-                bar.CapturePointer(down.pointerId);
-                down.StopPropagation();
-            });
-            bar.RegisterCallback<PointerMoveEvent>(moved =>
-            {
-                if (!held || !bar.HasPointerCapture(moved.pointerId)) return;
-                Vector2 to = OnScreen(moved.position) - grabbed;
-                var place = position;
-                if ((to - place.position).sqrMagnitude < 0.25f) return;
-                corner = to;
-                position = new Rect(to.x, to.y, place.width, place.height);
-            });
-            bar.RegisterCallback<PointerUpEvent>(up =>
-            {
-                if (!held) return;
-                held = false;
-                if (bar.HasPointerCapture(up.pointerId)) bar.ReleasePointer(up.pointerId);
-                Keep(corner);
-                TakeKeys(false);
-            });
-            bar.RegisterCallback<PointerCaptureOutEvent>(_ => held = false);
+            if (field == null) return;
+            field.schedule.Execute(() => { field.Focus(); if (select) field.SelectAll(); });
         }
-
-        void TakeKeys(bool select) { if (select) TakeKeys(); else field?.schedule.Execute(() => field.Focus()); }
 
         static VisualElement MakeRow()
         {
@@ -529,13 +459,13 @@ namespace Forge.Toolkit
             }
             else if (pressed.keyCode == KeyCode.DownArrow) { Step(1); Swallow(pressed); }
             else if (pressed.keyCode == KeyCode.UpArrow) { Step(-1); Swallow(pressed); }
-            else if (pressed.keyCode == KeyCode.Escape) { Swallow(pressed); Close(); }
+            else if (pressed.keyCode == KeyCode.Escape) { Swallow(pressed); close?.Invoke(); }
         }
 
         void Swallow(EventBase e)
         {
             e.StopImmediatePropagation();
-            rootVisualElement.focusController?.IgnoreEvent(e);
+            focusController?.IgnoreEvent(e);
         }
 
         /// <summary>Looks for a text, as typing it in the bar does.</summary>
@@ -594,11 +524,204 @@ namespace Forge.Toolkit
                 list.Rebuild();
                 if (at >= 0) { list.SetSelectionWithoutNotify(new[] { at }); list.ScrollToItem(at); }
                 else list.ClearSelection();
+                list.style.display = hits.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }
-            float height = Bar + Mathf.Min(hits.Count, Rows) * Row + (hits.Count > 0 ? 4f : 0f);
+            style.height = Height;
+            Resized?.Invoke(Height);
+        }
+    }
+
+    /// <summary>
+    /// The find bar in the Scene view, as one of its overlays: moved, docked and put away as Unity's own are (its
+    /// handle, the Scene view's overlay menu), and kept where it was left with the editor's layout. Cmd/Ctrl + F
+    /// shows it in the Scene view last used; Esc or its cross puts it away, and with it the Hierarchy's tint.
+    /// </summary>
+    [UnityEditor.Overlays.Overlay(typeof(SceneView), Id, "Find in Scene", defaultDisplay = false,
+        defaultDockZone = UnityEditor.Overlays.DockZone.Floating, defaultLayout = UnityEditor.Overlays.Layout.Panel)]
+    public sealed class SceneFindOverlay : UnityEditor.Overlays.Overlay
+    {
+        public const string Id = "forge-toolkit-find";
+        SceneFindBar bar;
+        string kept = "";
+
+        /// <summary>The bar it shows, once shown.</summary>
+        public SceneFindBar Bar => bar;
+
+        public override void OnCreated()
+        {
+            displayedChanged += Shown;
+            // Collapsed or docked in a toolbar it is the editor's magnifier, not the first letters of its name.
+            collapsedIcon = EditorGUIUtility.IconContent(EditorGUIUtility.isProSkin ? "d_Search Icon" : "Search Icon").image as Texture2D;
+        }
+        public override void OnWillBeDestroyed() { displayedChanged -= Shown; if (displayed) SceneFind.Forget(); }
+
+        void Shown(bool shown)
+        {
+            if (!shown) { if (bar != null) kept = bar.Query; SceneFind.Forget(); }
+            else if (bar != null) bar.Find(bar.Query);
+        }
+
+        public override VisualElement CreatePanelContent()
+        {
+            // (Unity builds the content again when the overlay is shown, docked or floated: the text is kept across.)
+            if (bar != null) kept = bar.Query;
+            bar = new SceneFindBar(displayed ? kept : "", Close, false);
+            return bar;
+        }
+
+        void Close() => displayed = false;
+
+        /// <summary>Shows the overlay in a Scene view and gives its field the keys; false if that view has no such overlay.</summary>
+        public static bool Show(SceneView view)
+        {
+            if (view == null || !view.TryGetOverlay(Id, out var found) || !(found is SceneFindOverlay overlay)) return false;
+            overlay.displayed = true;
+            overlay.collapsed = false;
+            view.Focus();
+            // (the content may be built at the view's next drawing)
+            EditorApplication.delayCall += () => overlay.bar?.TakeKeys();
+            overlay.bar?.TakeKeys();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The find bar in a window of its own, where there is no Scene view to show it in: dragged by its grip (or
+    /// anywhere on its top line outside the field), and opened again where it was left.
+    /// </summary>
+    public class SceneFindWindow : EditorWindow
+    {
+        const float Width = SceneFindBar.Width, Bar = SceneFindBar.Bar;
+        const string PlaceKey = "ForgeToolkit.SceneFind.Place";
+        static Color Back => EditorGUIUtility.isProSkin ? new Color(0.22f, 0.22f, 0.22f) : new Color(0.78f, 0.78f, 0.78f);
+
+        [SerializeField] string query = "";
+        // The bar's top left corner on the screen: where it was opened or dragged to. (Kept here: a window just
+        // opened does not say where it is yet, and its height changes with every search.)
+        [SerializeField] Vector2 corner;
+        SceneFindBar bar;
+
+        /// <summary>The matches listed, and which one the bar is on (-1 before the first Tab).</summary>
+        public IReadOnlyList<SceneFind.Hit> Hits => bar != null ? bar.Hits : Array.Empty<SceneFind.Hit>();
+        public int At => bar != null ? bar.At : -1;
+
+        /// <summary>
+        /// Opens the find bar: in the Scene view last used, as its overlay; in a window of its own where there is
+        /// no Scene view (then this is returned, else null).
+        /// </summary>
+        public static SceneFindWindow Open()
+        {
+            SceneView view = SceneView.lastActiveSceneView;
+            if (view == null) foreach (SceneView one in SceneView.sceneViews) { view = one; break; }
+            if (SceneFindOverlay.Show(view)) return null;
+            return OpenWindow();
+        }
+
+        /// <summary>The window of its own, where it was left, else under the top of the editor's window (or takes the keys back to it, its text selected).</summary>
+        public static SceneFindWindow OpenWindow()
+        {
+            var open = Resources.FindObjectsOfTypeAll<SceneFindWindow>();
+            var window = open.Length > 0 ? open[0] : null;
+            if (window == null)
+            {
+                window = CreateInstance<SceneFindWindow>();
+                window.corner = Place(EditorGUIUtility.GetMainWindowPosition());
+                window.position = new Rect(window.corner, new Vector2(Width, Bar));
+                window.ShowPopup();
+            }
+            window.Focus();
+            window.bar?.TakeKeys();
+            return window;
+        }
+
+        /// <summary>
+        /// Where the window opens in the editor's window: where it was last dragged to, kept inside the window (a
+        /// screen unplugged, the window made smaller); under the middle of its top when it was never moved.
+        /// </summary>
+        public static Vector2 Place(Rect main)
+        {
+            var place = new Vector2(Mathf.Round(main.center.x - Width / 2f), main.y + 96f);
+            string[] kept = EditorPrefs.GetString(PlaceKey, "").Split(';');
+            if (kept.Length == 2 && float.TryParse(kept[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+                                 && float.TryParse(kept[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                place = new Vector2(x, y);
+            return Inside(place, main);
+        }
+
+        /// <summary>A place for the bar's top left corner that leaves the whole bar inside the editor's window.</summary>
+        public static Vector2 Inside(Vector2 place, Rect main) => new Vector2(
+            Mathf.Clamp(place.x, main.xMin, Mathf.Max(main.xMin, main.xMax - Width)),
+            Mathf.Clamp(place.y, main.yMin, Mathf.Max(main.yMin, main.yMax - Bar)));
+
+        static void Keep(Vector2 place) => EditorPrefs.SetString(PlaceKey,
+            place.x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + place.y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        void OnDisable() => SceneFind.Forget();
+
+        void CreateGUI()
+        {
+            var root = rootVisualElement;
+            root.style.backgroundColor = Back;
+            root.style.borderLeftWidth = root.style.borderRightWidth = root.style.borderTopWidth = root.style.borderBottomWidth = 1;
+            root.style.borderLeftColor = root.style.borderRightColor = root.style.borderTopColor = root.style.borderBottomColor = SceneFindBar.Line;
+            bar = new SceneFindBar(query, Close, true);
+            bar.style.width = StyleKeyword.Auto; bar.style.flexGrow = 1;
+            bar.Resized += Fit;
+            root.Add(bar);
+            Movable(bar.Top);
+            Fit(bar.Height);
+            bar.TakeKeys();
+        }
+
+        void Update() { if (bar != null) query = bar.Query; }
+
+        /// <summary>Looks for a text, as typing it in the bar does.</summary>
+        public void Find(string text) { query = text ?? ""; bar?.Find(query); }
+
+        /// <summary>Goes on by one match (or back, -1), round and round: what Tab and Shift + Tab do.</summary>
+        public void Step(int by) => bar?.Step(by);
+
+        void Fit(float height)
+        {
             var place = position;
             if (!Mathf.Approximately(place.height, height) || !Mathf.Approximately(place.width, Width) || (place.position - corner).sqrMagnitude > 0.25f)
                 position = new Rect(corner.x, corner.y, Width, height);
+        }
+
+        // The window taken by its grip, or anywhere on the top line that is not the field or a button, and dragged:
+        // it follows the pointer on the screen, and where it is let go is where it opens the next time.
+        void Movable(VisualElement top)
+        {
+            bool held = false;
+            Vector2 grabbed = default;
+            top.RegisterCallback<PointerDownEvent>(down =>
+            {
+                if (down.button != 0) return;
+                for (var over = down.target as VisualElement; over != null && over != top; over = over.parent)
+                    if (over is TextField || over is Button || over is UnityEditor.UIElements.ToolbarSearchField) return;
+                held = true;
+                grabbed = down.position;
+                top.CapturePointer(down.pointerId);
+                down.StopPropagation();
+            });
+            top.RegisterCallback<PointerMoveEvent>(moved =>
+            {
+                if (!held || !top.HasPointerCapture(moved.pointerId)) return;
+                Vector2 to = corner + (Vector2)moved.position - grabbed;
+                var place = position;
+                if ((to - place.position).sqrMagnitude < 0.25f) return;
+                corner = to;
+                position = new Rect(to.x, to.y, place.width, place.height);
+            });
+            top.RegisterCallback<PointerUpEvent>(up =>
+            {
+                if (!held) return;
+                held = false;
+                if (top.HasPointerCapture(up.pointerId)) top.ReleasePointer(up.pointerId);
+                Keep(corner);
+                bar?.TakeKeys(false);
+            });
+            top.RegisterCallback<PointerCaptureOutEvent>(_ => held = false);
         }
     }
 }

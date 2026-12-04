@@ -19,8 +19,9 @@ so its pixel art stays sharp.
   Several words, a space between them, must all be found: in the match's own name or in the names of what it is in
   ("rotation ecal": the Rotation of the objects named Ecal); one of them at least in its own name, so a word that
   is only an object's does not list all that object holds. The bar is in the editor's colours, with the editor's
-  own search field and each match's icon; it is moved by its grip (or anywhere on it outside the field) and opens
-  again where it was left, kept inside the editor's window. Tests: SceneFindTests (12).
+  own search field and each match's icon. It is an overlay of the Scene view ("Find in Scene"), moved, docked and
+  hidden as Unity's own are, where Unity keeps it; with no Scene view open it is a window of its own, moved by its
+  grip, that opens again where it was left. Tests: SceneFindTests (12).
 - Scene Picture (`ScenePicture`): Tools > Forge Toolkit > Scene Picture saves a Scene view as a PNG or an SVG, on
   no background unless asked, as large as the view, twice or four times. What is see-through in the view is
   see-through in the file: the view is drawn twice, on black and on white, by a hidden camera where the view's is,
