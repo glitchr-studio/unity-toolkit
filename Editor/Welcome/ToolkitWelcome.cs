@@ -31,6 +31,7 @@ namespace GlitchArt.Studio
         protected override IEnumerable<WelcomeButton> Buttons => new[]
         {
             new WelcomeButton("Tutorial", "The Scene camera in four steps", ToolkitTutorial.Open),
+            new WelcomeButton("Tutorials", "Step-by-step tours of the editor", "Tools/Forge Toolkit/Tutorials"),
             new WelcomeButton("Orbit Camera", "Turns round an object", "GameObject/Orbit Camera"),
             new WelcomeButton("Hierarchy Settings", "Icons and required fields", "Tools/Hierarchy Settings"),
             new WelcomeButton("Dock Icon", "This project's Dock icon", "Tools/Dock Icon Settings"),
@@ -132,6 +133,7 @@ namespace GlitchArt.Studio
             ("Forge MCP", "Where Forge MCP is installed, two tools of the toolkit's own: Fast Play started from an MCP client, and C# compiled without a reload."),
             ("Welcome pages", "This page's layout is a contract (WelcomeWindow) every Forge plugin's own page derives from."),
             ("Tutorials", "A plugin's first steps as a page of numbered steps that tick themselves (TutorialWindow), the same in every plugin."),
+            ("Editor tours", "A tutorial written as a file (Name.tour.json): each step brings its window forward and lights its control. Tools ▸ Forge Toolkit ▸ Tutorials lists every one of the project and its packages."),
         };
 
         void AlsoPart()

@@ -7,6 +7,20 @@ store images (Icon, Card, Social media, Cover) and the Welcome logo, in the hamm
 pixels wide, twice the width the page draws it at, imported without mipmaps or compression and sampled by points,
 so its pixel art stays sharp.
 
+- Editor tours (`Editor/Tours/`): a tutorial of the editor written as a file, `Name.tour.json`, anywhere in a
+  package or under Assets: `id`, `title`, `summary` and `steps`, each with a `title`, a `text`, the `window` it is
+  about (its tab's title), the control to `highlight` in it (its text or its identifier), a `menu` entry the step
+  opens for the reader ("Open it for me": the menu bar's own entries cannot be lit) and `until` - "next", the
+  reader's Next (the default), or "window", by itself once that window is open. Tools > Forge Toolkit > Tutorials
+  lists every tour of the project and its packages, with those that could not be read and why, and shows the one
+  followed a step at a time: where the reader is, Back, Next, Stop. The step's window comes forward and its control
+  is lit with Unity's own highlight; a window not open, a control not found or a menu entry that does not exist is
+  said in the step. The tour goes on where it was after a reload of the scripts. A tour is asked for from outside
+  the editor with `UserSettings/ForgeTour.json` (`{ "tour": "<id>" }`, `EditorTourRequest`): read when the editor
+  loads and when it gets the focus back, started and deleted; an unknown id opens Tutorials with a message. The
+  toolkit's own tour, `forge-toolkit.first-steps`, goes through its Welcome page, Find in Scene, the keys shown and
+  the Scene picture. On the Welcome page: Tutorials. The page of numbered steps written in C# (`TutorialWindow`,
+  Tools > Forge Toolkit > Tutorial) stays as it is.
 - Find in the scene (`SceneFind`): Cmd/Ctrl + F in the Hierarchy, the Inspector, the Scene view or the Game view
   opens a find bar (also Tools > Forge Toolkit > Find in Scene). What is typed is looked for in the open scenes, or
   the prefab being edited: objects' names, their components, and the components' variables by their Inspector name

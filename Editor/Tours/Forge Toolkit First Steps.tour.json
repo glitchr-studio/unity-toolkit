@@ -1,0 +1,42 @@
+{
+  "id": "forge-toolkit.first-steps",
+  "title": "Forge Toolkit: first steps",
+  "summary": "The toolkit's page, finding something in the scene, the keys shown for a recording, and a picture of the Scene view.",
+  "steps": [
+    {
+      "title": "The toolkit's page",
+      "text": "Everything the toolkit adds starts from its Welcome page: its tools that have a window, the Scene camera to choose, and the Forge packages installed in this project.",
+      "window": "Forge Toolkit",
+      "menu": "Tools/Forge Toolkit/Welcome",
+      "until": "window"
+    },
+    {
+      "title": "Where the objects are",
+      "text": "The Hierarchy lists every object of the open scenes. The toolkit puts a small camera before a camera's name: a double click on that line sends the Scene view to see what the camera sees.",
+      "window": "Hierarchy"
+    },
+    {
+      "title": "Find in the scene",
+      "text": "<b>Cmd/Ctrl + F</b> in the Hierarchy, the Inspector, the Scene view or the Game view opens a find bar. What is typed is looked for in the objects' names, their components and their variables; Tab or Enter goes to the next match, Esc closes.",
+      "window": "Hierarchy",
+      "menu": "Tools/Forge Toolkit/Find in Scene"
+    },
+    {
+      "title": "What an object is made of",
+      "text": "Select an object in the Hierarchy: the Inspector shows its components. Every object has a Transform, its place in the scene; it is lit here when an object is selected.",
+      "window": "Inspector",
+      "highlight": "Transform"
+    },
+    {
+      "title": "Show the keys pressed",
+      "text": "For a recording or a talk: each key pressed in the editor is written at the foot of the window it was pressed in, and fades after a moment. The same menu entry turns it off.",
+      "menu": "Tools/Forge Toolkit/Show Pressed Keys"
+    },
+    {
+      "title": "A picture of the Scene view",
+      "text": "The Scene view saved as a PNG, on no background unless asked, as large as the view, twice or four times. Tools > Forge Toolkit > Scene Picture also saves an SVG.",
+      "window": "Scene",
+      "menu": "Tools/Forge Toolkit/Scene Picture/Save as PNG..."
+    }
+  ]
+}
