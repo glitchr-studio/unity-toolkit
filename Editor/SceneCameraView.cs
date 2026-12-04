@@ -249,7 +249,7 @@ namespace GlitchArt.Studio
         }
 
         // A double click on a camera's model: the view travels to where that camera is, to see what it sees
-        // (as a double click on its line in the Hierarchy does), and the camera is the one selected.
+        // (as a double click on its line in the Hierarchy does), and the camera is not left selected.
         // (Asked by the Scene camera too, before its own double click, which would zoom in on the model: true where it was one.)
         internal static bool Through(SceneView view)
         {
@@ -258,8 +258,7 @@ namespace GlitchArt.Studio
             Camera cam = At(e.mousePosition);
             if (cam == null) return false;
             e.Use();
-            Selection.activeGameObject = cam.gameObject;
-            EditorApplication.delayCall += () => Forge.Toolkit.HierarchyCameras.LookThrough(cam, view);
+            EditorApplication.delayCall += () => { Forge.Toolkit.HierarchyCameras.Unselect(cam); Forge.Toolkit.HierarchyCameras.LookThrough(cam, view); };
             return true;
         }
 

@@ -37,7 +37,8 @@ so its pixel art stays sharp.
   where the Scene camera's own double click would only zoom in on the model. Looking through a camera with
   perspective, the view's pivot is as far ahead as what the view was looking at, so the zoom's steps stay the
   scene's; and the camera looked through is not drawn in that view (its model, what it sees, its planes' dots)
-  until the view moves away. With the pointer on the line, a small camera at the far left of the Hierarchy, in the eye's place
+  until the view moves away, nor left selected (Unity would draw its outline and its preview over that view).
+  With the pointer on the line, a small camera at the far left of the Hierarchy, in the eye's place
   (a hidden object keeps its eye), saves a picture of the scene from that camera as an SVG. A project adds lines with an icon of their own (`Icons`), lines that are pictured as the Scene view shows
   them (`Pictured`) and its own way of looking through its cameras (`Looks`).
 - Camera models in the Scene view are no longer than half the way to the nearest other camera: seen from far, the

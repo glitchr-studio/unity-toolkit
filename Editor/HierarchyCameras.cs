@@ -101,6 +101,18 @@ namespace Forge.Toolkit
             return Mathf.Clamp(along, least, Mathf.Max(least, far));
         }
 
+        /// <summary>
+        /// A camera looked through is not left selected (the double click's first click selected it): Unity
+        /// would draw its outline and its preview over the very view that shows what it sees.
+        /// </summary>
+        public static void Unselect(Camera camera)
+        {
+            if (camera == null || !Selection.Contains(camera.gameObject)) return;
+            var kept = new List<UnityEngine.Object>(Selection.objects);
+            kept.Remove(camera.gameObject);
+            Selection.objects = kept.ToArray();
+        }
+
         /// <summary>The picture drawn before an object's name in place of the cube; null for the cube.</summary>
         public static Texture IconOf(GameObject line)
         {
@@ -152,9 +164,8 @@ namespace Forge.Toolkit
                 SceneView view = ScenePicture.View;
                 if (view != null)
                 {
-                    Selection.activeGameObject = line;
                     e.Use();
-                    EditorApplication.delayCall += () => LookThrough(through, view);
+                    EditorApplication.delayCall += () => { Unselect(through); LookThrough(through, view); };
                     return;
                 }
             }
