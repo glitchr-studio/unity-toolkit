@@ -9,8 +9,9 @@ namespace Forge.Toolkit
     /// Cameras in the Hierarchy. A camera's line has a camera before its name, in place of the cube. A double
     /// click on it sends the Scene view travelling to where that camera is, to see what it sees (Unity's own
     /// double click would only bring the camera itself into the view). With the pointer on the line, a small
-    /// camera in the left column, beside the Hierarchy's eye and hand, saves a picture of the scene taken from
-    /// that camera, as an SVG (<see cref="ScenePicture"/>).
+    /// camera at the far left, where the Hierarchy's eye is on the other lines, saves a picture of the scene
+    /// taken from that camera, as an SVG (<see cref="ScenePicture"/>). A hidden camera keeps its eye there, to
+    /// be shown again; any is still hidden from the Scene view's own menus.
     ///
     /// A project adds to it: lines with a picture of their own before the name (<see cref="Icons"/>), lines
     /// that are not cameras and can be pictured all the same, as the Scene view shows them (<see cref="Pictured"/>),
@@ -28,9 +29,13 @@ namespace Forge.Toolkit
         /// <summary>A project's own way of putting a Scene view where a camera is; true from the one that did it, and the toolkit's is then not used.</summary>
         public static readonly List<Func<Camera, SceneView, bool>> Looks = new List<Func<Camera, SceneView, bool>>();
 
-        const float Column = 32f, Wide = 16f, Side = 13f;
-        static readonly Color ColumnDark = new Color32(49, 49, 49, 255), ColumnLight = new Color32(190, 190, 190, 255);
+        const float Wide = 16f, Side = 13f;
         static Texture cameraIcon, photo;
+        // The picture's camera as last drawn: where, through which camera, and whether it is there at all.
+        static Rect shown;
+        static Camera shownThrough;
+        static bool showing;
+        static Color[] grounds;
         static GUIContent tipOfView, tipOfCamera;
         static GUIStyle flat;
 
@@ -72,10 +77,28 @@ namespace Forge.Toolkit
                 lens.fieldOfView = camera.fieldOfView;
                 view.cameraSettings = lens;
                 view.orthographic = false;
-                view.AlignViewToObject(camera.transform);
+                // The view's pivot as far ahead of the camera as what the view was looking at (Unity's own
+                // alignment puts it some twenty metres ahead whatever the scene: every zoom step is then
+                // metres long, through all that stands near the camera).
+                Vector3 eye = camera.transform.position, ahead = camera.transform.forward;
+                float far = PivotAhead(eye, ahead, view.pivot, camera.nearClipPlane, camera.farClipPlane);
+                view.LookAt(eye + ahead * far, camera.transform.rotation, far * Mathf.Sin(0.5f * camera.fieldOfView * Mathf.Deg2Rad), false, false);
             }
             view.Focus();
             view.Repaint();
+        }
+
+        /// <summary>
+        /// How far ahead of a camera a view looking through it has its pivot: as far as the point the view was
+        /// looking at is ahead of the camera, or as far as it is from it where it is behind; within what the
+        /// camera sees, and not at the camera itself.
+        /// </summary>
+        public static float PivotAhead(Vector3 eye, Vector3 ahead, Vector3 lookedAt, float near, float far)
+        {
+            float along = Vector3.Dot(lookedAt - eye, ahead);
+            if (along <= 0f) along = (lookedAt - eye).magnitude;
+            float least = Mathf.Max(4f * near, 0.05f);
+            return Mathf.Clamp(along, least, Mathf.Max(least, far));
         }
 
         /// <summary>The picture drawn before an object's name in place of the cube; null for the cube.</summary>
@@ -105,20 +128,24 @@ namespace Forge.Toolkit
 
         static void OnItem(UnityEngine.Object item, Rect row)
         {
-            if (!(item is GameObject line)) return;
             Event e = Event.current;
             Vector2 pointer = e.mousePosition;
-            bool under = pointer.y >= row.y && pointer.y < row.yMax && pointer.x >= 0f && pointer.x <= row.xMax;
-            if (e.type == EventType.Repaint)
+            // The press on the picture's camera is taken here, on whichever line is drawn first: the Hierarchy's
+            // eye is under it and is drawn before its own line's turn here, so on that line it has the press
+            // already, and is made to let go of it.
+            if (showing && e.button == 0 && shown.Contains(pointer) && (e.type == EventType.MouseDown || (e.type == EventType.Used && e.rawType == EventType.MouseDown)))
             {
-                // The Hierarchy's left column (its eye and its hand) is two places wide and both are taken: a
-                // third beside them, the column's own shade, on every object's line and on down below the last.
-                // (A selected line keeps its own colour there, as it does under the eye and the hand.)
-                bool selected = Selection.Contains(line);
-                float from = selected ? row.yMax : row.y;
-                EditorGUI.DrawRect(new Rect(Column, from, Wide, row.yMax + 4000f - from), EditorGUIUtility.isProSkin ? ColumnDark : ColumnLight);
-                Cube(line, row, selected, under);
+                if (e.type == EventType.Used) GUIUtility.hotControl = 0; else e.Use();
+                showing = false;
+                SceneView into = ScenePicture.View;
+                Camera from = shownThrough;
+                if (into != null) EditorApplication.delayCall += () => ScenePicture.SaveAs(into, "svg", from);
+                return;
             }
+            if (!(item is GameObject line)) return;
+            bool under = pointer.y >= row.y && pointer.y < row.yMax && pointer.x >= 0f && pointer.x <= row.xMax;
+            bool selected = Selection.Contains(line);
+            if (e.type == EventType.Repaint) Cube(line, row, selected, under);
             bool pictured = HasPicture(line, out Camera through);
             if (through != null && e.type == EventType.MouseDown && e.button == 0 && e.clickCount == 2 && row.Contains(pointer))
             {
@@ -131,7 +158,35 @@ namespace Forge.Toolkit
                     return;
                 }
             }
-            if (pictured && under) Photo(row, pointer, through);
+            if (e.type != EventType.Repaint || !under) return;
+            // In the eye's place, unless the object is hidden: its eye then says so, and shows it again.
+            showing = pictured && !SceneVisibilityManager.instance.IsHidden(line, false);
+            if (showing) Photo(row, pointer, through, selected);
+        }
+
+        // The left column's own shades, as the Hierarchy has them: plain, under the pointer, selected, selected in a window that is not the one typed in.
+        static Color Ground(int which)
+        {
+            if (grounds == null)
+            {
+                bool dark = EditorGUIUtility.isProSkin;
+                grounds = new Color[]
+                {
+                    dark ? new Color32(49, 49, 49, 255) : new Color32(190, 190, 190, 255),
+                    dark ? new Color32(64, 64, 64, 255) : new Color32(178, 178, 178, 255),
+                    dark ? new Color32(52, 83, 125, 255) : new Color32(58, 114, 176, 255),
+                    dark ? new Color32(66, 66, 66, 255) : new Color32(174, 174, 174, 255),
+                };
+                try
+                {
+                    Type styles = typeof(Editor).Assembly.GetType("UnityEditor.SceneVisibilityHierarchyGUI+Styles");
+                    string[] names = { "backgroundColor", "hoveredBackgroundColor", "selectedBackgroundColor", "selectedNoFocusBackgroundColor" };
+                    for (int i = 0; styles != null && i < names.Length; i++)
+                        if (styles.GetField(names[i], System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) is Color own) grounds[i] = own;
+                }
+                catch (Exception) { }   // the editor's own, not promised: the shades above then
+            }
+            return grounds[which];
         }
 
         // The picture before the name, drawn over the cube on the line's own ground (plain, under the pointer,
@@ -155,9 +210,9 @@ namespace Forge.Toolkit
             GUI.color = before;
         }
 
-        // The picture's camera, on the line the pointer is over only (as the Hierarchy's eye is): small and faint
-        // as the eye and the hand are, bright under the pointer.
-        static void Photo(Rect row, Vector2 pointer, Camera through)
+        // The picture's camera, on the line the pointer is over only and in the eye's place, drawn over it on
+        // the column's ground: small and faint as the eye and the hand are, bright under the pointer.
+        static void Photo(Rect row, Vector2 pointer, Camera through, bool selected)
         {
             if (photo == null)
             {
@@ -167,13 +222,16 @@ namespace Forge.Toolkit
                 flat = new GUIStyle(GUIStyle.none) { alignment = TextAnchor.MiddleCenter };
             }
             SceneView view = ScenePicture.View;
-            var at = new Rect(Column + 0.5f * (Wide - Side), row.y + 0.5f * (row.height - Side), Side, Side);
+            bool focused = EditorWindow.focusedWindow != null && EditorWindow.focusedWindow.GetType().Name == "SceneHierarchyWindow";
+            shown = new Rect(0f, row.y, Wide, row.height);
+            shownThrough = through;
+            EditorGUI.DrawRect(shown, Ground(selected ? (focused ? 2 : 3) : 1));
+            var at = new Rect(0.5f * (Wide - Side), row.y + 0.5f * (row.height - Side), Side, Side);
             Color before = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, view == null ? 0.2f : at.Contains(pointer) ? 1f : 0.45f);
             if (photo != null) GUI.DrawTexture(at, photo, ScaleMode.ScaleToFit);
             GUI.color = before;
-            if (view != null && GUI.Button(at, through != null ? tipOfCamera : tipOfView, flat))
-                EditorApplication.delayCall += () => ScenePicture.SaveAs(view, "svg", through);
+            GUI.Label(shown, through != null ? tipOfCamera : tipOfView, flat);
         }
     }
 }

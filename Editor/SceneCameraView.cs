@@ -210,9 +210,47 @@ namespace GlitchArt.Studio
             Handles.color = before; Handles.zTest = test;
         }
 
+        /// <summary>
+        /// The camera of the scene whose model is at a point of a Scene view: the one picked there, or else the
+        /// nearest whose own place is within the model's reach of it on the screen. Null where none is.
+        /// </summary>
+        public static Camera At(Vector2 point)
+        {
+            GameObject picked = HandleUtility.PickGameObject(point, false);
+            if (picked != null && picked.TryGetComponent<Camera>(out var hit) && Mine(hit)) return hit;
+            Camera nearest = null;
+            float reach = 28f;
+            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!Mine(cam)) continue;
+                // (Behind the view, a camera's place on the screen is a mirror's: not there.)
+                Camera eye = Camera.current;
+                if (eye != null && Vector3.Dot(cam.transform.position - eye.transform.position, eye.transform.forward) <= 0f) continue;
+                float away = (HandleUtility.WorldToGUIPoint(cam.transform.position) - point).magnitude;
+                if (away < reach) { reach = away; nearest = cam; }
+            }
+            return nearest;
+        }
+
+        // A double click on a camera's model: the view travels to where that camera is, to see what it sees
+        // (as a double click on its line in the Hierarchy does), and the camera is the one selected.
+        // (Asked by the Scene camera too, before its own double click, which would zoom in on the model: true where it was one.)
+        internal static bool Through(SceneView view)
+        {
+            Event e = Event.current;
+            if (!ModelShown || e.type != EventType.MouseDown || e.button != 0 || e.clickCount != 2 || e.alt || e.shift) return false;
+            Camera cam = At(e.mousePosition);
+            if (cam == null) return false;
+            e.Use();
+            Selection.activeGameObject = cam.gameObject;
+            EditorApplication.delayCall += () => Forge.Toolkit.HierarchyCameras.LookThrough(cam, view);
+            return true;
+        }
+
         // The selected camera's two planes, each moved by a dot at its middle, along the way the camera looks.
         static void Handle(SceneView view)
         {
+            Through(view);
             if (!FillShown || Selection.activeGameObject == null) return;
             if (!Selection.activeGameObject.TryGetComponent<Camera>(out var cam) || !Mine(cam)) return;
             Vector3 eye = cam.transform.position, ahead = cam.transform.forward;

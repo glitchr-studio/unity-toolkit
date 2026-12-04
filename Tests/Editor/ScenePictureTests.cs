@@ -71,5 +71,15 @@ namespace GlitchArt.Studio.Tests
             Assert.That(picture[0], Is.EqualTo(grey));
             Assert.That(picture[1], Is.EqualTo(Black), "the background as drawn");
         }
+
+        [Test]
+        public void AViewLookingThroughACameraHasItsPivotAsFarAheadAsWhatItLookedAt()
+        {
+            Vector3 eye = new Vector3(0f, 1f, -2f), ahead = Vector3.forward;
+            Assert.That(HierarchyCameras.PivotAhead(eye, ahead, new Vector3(3f, 0f, 1f), 0.05f, 100f), Is.EqualTo(3f).Within(1e-4f), "ahead of the camera: that far along its way");
+            Assert.That(HierarchyCameras.PivotAhead(eye, ahead, new Vector3(0f, 1f, -6f), 0.05f, 100f), Is.EqualTo(4f).Within(1e-4f), "behind it: as far as it is");
+            Assert.That(HierarchyCameras.PivotAhead(eye, ahead, eye, 0.05f, 100f), Is.EqualTo(0.2f).Within(1e-4f), "at the camera: not there, a little ahead");
+            Assert.That(HierarchyCameras.PivotAhead(eye, ahead, new Vector3(0f, 1f, 500f), 0.05f, 100f), Is.EqualTo(100f).Within(1e-4f), "no farther than the camera sees");
+        }
     }
 }

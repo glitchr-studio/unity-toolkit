@@ -792,6 +792,8 @@ namespace GlitchArt.Studio
                     // with Option + Shift, the view's angle set back, its zoom kept.
                     if (e.clickCount == 2 && !Any(clickOwners))
                     {
+                        // On a camera's model: the view goes to see what that camera sees, not nearer to the model.
+                        if (SceneCameraView.Through(view)) break;
                         if (e.alt && e.shift) { ResetAngle(view, e.mousePosition); e.Use(); break; }
                         // (With Shift: a step back out, away from the pointer. Plain, over nothing: a step in toward
                         // where the pointer is, so a double click always goes somewhere.)
