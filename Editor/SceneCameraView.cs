@@ -166,6 +166,20 @@ namespace GlitchArt.Studio
             return nearest < 1e-4f ? float.PositiveInfinity : 0.5f * nearest; // two at one place: neither gives way
         }
 
+        /// <summary>
+        /// Whether an eye (a Scene view's camera) looks through a camera: the same way, and from its place (with
+        /// perspective) or from anywhere on its line of sight (without, where how far back does not change what is seen).
+        /// </summary>
+        public static bool Within(Transform cam, bool orthographic, float near, Transform eye)
+        {
+            if (cam == null || eye == null) return false;
+            if (Vector3.Dot(cam.forward, eye.forward) < 0.9999f) return false;
+            Vector3 off = eye.position - cam.position;
+            float along = Vector3.Dot(off, cam.forward), reach = Mathf.Max(near, 0.01f);
+            if ((off - cam.forward * along).magnitude > reach) return false;
+            return orthographic || Mathf.Abs(along) <= reach;
+        }
+
         // The six faces of the view, each by four of the corners.
         static readonly int[][] Faces = { new[] { 0, 1, 2, 3 }, new[] { 4, 5, 6, 7 }, new[] { 0, 1, 5, 4 }, new[] { 1, 2, 6, 5 }, new[] { 2, 3, 7, 6 }, new[] { 3, 0, 4, 7 } };
 
@@ -173,6 +187,8 @@ namespace GlitchArt.Studio
         static void Draw(Camera cam, GizmoType type)
         {
             if (!Mine(cam)) return;
+            // Looked through, a camera is not drawn: its model would be around the eye and what it sees in front of all it sees.
+            if (Within(cam.transform, cam.orthographic, cam.nearClipPlane, Camera.current != null ? Camera.current.transform : null)) return;
             bool selected = (type & GizmoType.Selected) != 0;
             if (ModelShown)
             {
@@ -253,6 +269,7 @@ namespace GlitchArt.Studio
             Through(view);
             if (!FillShown || Selection.activeGameObject == null) return;
             if (!Selection.activeGameObject.TryGetComponent<Camera>(out var cam) || !Mine(cam)) return;
+            if (Within(cam.transform, cam.orthographic, cam.nearClipPlane, view.camera != null ? view.camera.transform : null)) return;
             Vector3 eye = cam.transform.position, ahead = cam.transform.forward;
             var before = Handles.color;
             // (The planes' distances are written by their dots only while the two are well apart on the screen: seen

@@ -30,13 +30,14 @@ so its pixel art stays sharp.
   taken through a camera of the scene: its place and lens, the view's size and way of drawing. The SVG holds the
   PNG as one image; it is not the scene redrawn as shapes. A project sets its own drawing for a picture in
   `ScenePicture.Taking` and undoes it in `Taken` (a grid of its own left out, widths that are in pixels).
-  Tests: ScenePictureTests (8).
+  Tests: ScenePictureTests (9).
 - Cameras in the Hierarchy (`HierarchyCameras`): a camera's line has a camera before its name, in place of the
   cube. A double click on it sends the Scene view travelling to where that camera is, to see what it sees (its
   height without perspective, its angle with); so does a double click on the camera's model in the Scene view,
   where the Scene camera's own double click would only zoom in on the model. Looking through a camera with
   perspective, the view's pivot is as far ahead as what the view was looking at, so the zoom's steps stay the
-  scene's. With the pointer on the line, a small camera at the far left of the Hierarchy, in the eye's place
+  scene's; and the camera looked through is not drawn in that view (its model, what it sees, its planes' dots)
+  until the view moves away. With the pointer on the line, a small camera at the far left of the Hierarchy, in the eye's place
   (a hidden object keeps its eye), saves a picture of the scene from that camera as an SVG. A project adds lines with an icon of their own (`Icons`), lines that are pictured as the Scene view shows
   them (`Pictured`) and its own way of looking through its cameras (`Looks`).
 - Camera models in the Scene view are no longer than half the way to the nearest other camera: seen from far, the

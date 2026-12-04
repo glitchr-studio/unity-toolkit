@@ -81,5 +81,25 @@ namespace GlitchArt.Studio.Tests
             Assert.That(HierarchyCameras.PivotAhead(eye, ahead, eye, 0.05f, 100f), Is.EqualTo(0.2f).Within(1e-4f), "at the camera: not there, a little ahead");
             Assert.That(HierarchyCameras.PivotAhead(eye, ahead, new Vector3(0f, 1f, 500f), 0.05f, 100f), Is.EqualTo(100f).Within(1e-4f), "no farther than the camera sees");
         }
+
+        [Test]
+        public void ACameraLookedThroughIsKnownByTheEyeBeingInItsPlaceAndLookingItsWay()
+        {
+            var cam = new GameObject("cam").transform; var eye = new GameObject("eye").transform;
+            try
+            {
+                cam.SetPositionAndRotation(new Vector3(1f, 2f, 3f), Quaternion.Euler(20f, 40f, 0f));
+                eye.SetPositionAndRotation(cam.position, cam.rotation);
+                Assert.That(SceneCameraView.Within(cam, false, 0.05f, eye), Is.True, "in its place, its way");
+                eye.position = cam.position - cam.forward * 5f;
+                Assert.That(SceneCameraView.Within(cam, false, 0.05f, eye), Is.False, "behind it, with perspective: the camera is seen");
+                Assert.That(SceneCameraView.Within(cam, true, 0.05f, eye), Is.True, "behind it on its line of sight, without: the same picture");
+                eye.position = cam.position + cam.right * 0.5f;
+                Assert.That(SceneCameraView.Within(cam, true, 0.05f, eye), Is.False, "beside it");
+                eye.SetPositionAndRotation(cam.position, Quaternion.Euler(20f, 50f, 0f));
+                Assert.That(SceneCameraView.Within(cam, false, 0.05f, eye), Is.False, "looking elsewhere");
+            }
+            finally { Object.DestroyImmediate(cam.gameObject); Object.DestroyImmediate(eye.gameObject); }
+        }
     }
 }
