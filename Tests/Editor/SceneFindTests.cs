@@ -134,12 +134,14 @@ namespace GlitchArt.Studio.Tests
         [Test]
         public void RevealSelectsTheMatchsObjectAndUnfoldsItsComponent()
         {
-            var light = lamp.GetComponent<Light>();
-            UnityEditorInternal.InternalEditorUtility.SetIsInspectorExpanded(light, false);
-            var hit = SceneFind.Search("intensity", roots).First(h => h.Path == "m_Intensity");
+            // The bulb's collider, not the lamp's Light: an Inspector built for a Light (or a Camera) on an object
+            // of a test, removed right after, leaves Unity asserting "targetScene != nullptr" on its next update.
+            var collider = bulb.GetComponent<BoxCollider>();
+            UnityEditorInternal.InternalEditorUtility.SetIsInspectorExpanded(collider, false);
+            var hit = SceneFind.Search("is trigger", roots).First(h => h.Path == "m_IsTrigger");
             SceneFind.Reveal(hit);
-            Assert.AreSame(lamp, Selection.activeGameObject);
-            Assert.IsTrue(UnityEditorInternal.InternalEditorUtility.GetIsInspectorExpanded(light));
+            Assert.AreSame(bulb, Selection.activeGameObject);
+            Assert.IsTrue(UnityEditorInternal.InternalEditorUtility.GetIsInspectorExpanded(collider));
         }
 
         [Test]
