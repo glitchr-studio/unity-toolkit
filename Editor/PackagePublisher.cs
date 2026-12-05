@@ -23,6 +23,8 @@
 //
 //   format            "tgz" (default) or "unitypackage": <guid>/pathname, asset, asset.meta entries under installRoot,
 //                     and the package.json dependencies as the packagemanagermanifest entry Unity installs on import
+//                     (Unity imports no folder ending in ~ from one: package.json's samples kept in Samples~ are
+//                     left out of it)
 //   fileName          output name without extension, "{name}" and "{version}" replaced; default "{name}-{version}"
 //   installRoot       where a .unitypackage installs; default "Packages/<name>"
 //   guidSeed          prefix of every GUID made here (MD5 of the seed and the DLL's file name, a generated folder's
@@ -386,8 +388,8 @@ public static partial class PackagePublisher
         def.defineConstraints.All(c => def.versionDefines.Any(v => v.define == c.TrimStart('!')));
 
     // Source assemblies of a compiled form: their code and .meta files back in the stage, and their asmdef pointed at the
-    // DLLs of the assemblies they referenced (an asmdef names a DLL among its precompiled references, not among its
-    // references; the others, the toolkit's say, stay as they were).
+    // DLLs of the assemblies they referenced (PointAtDlls: a DLL is not named among an asmdef's references; the other
+    // references, the toolkit's say, stay as they were).
     static void StageSourceAssemblies(string source, string stage, List<(string dir, AsmdefJson def, string file)> asSource,
                                       List<Assembly> compiled, List<string> sourceDirs)
     {
@@ -411,9 +413,13 @@ public static partial class PackagePublisher
         }
     }
 
-    /// <summary>An asmdef's text with these references moved to its precompiled references as DLLs (and its
-    /// references overridden, which a precompiled reference asks for). Only the "references" list is touched: the
-    /// same name elsewhere (a root namespace) stays.</summary>
+    /// <summary>An asmdef's text with these references (assemblies that now ship as DLLs) taken out of its
+    /// "references" list; the same name elsewhere (a root namespace) stays. The DLLs are auto-referenced
+    /// (<see cref="PluginMeta"/>), so an asmdef that does not override its references reaches them as it is, along
+    /// with every other auto-referenced DLL its source compiled against (Newtonsoft.Json.dll of
+    /// com.unity.nuget.newtonsoft-json, say): overriding its references there would drop those, and the customer's
+    /// project would stop compiling. One that already overrides them gets the DLLs added to its own precompiled
+    /// references.</summary>
     public static string PointAtDlls(string asmdef, IList<string> names)
     {
         string text = Regex.Replace(asmdef, "(\"references\"\\s*:\\s*\\[)([^\\]]*)(\\])", m =>
@@ -423,14 +429,13 @@ public static partial class PackagePublisher
             string list = string.Join(",", kept);
             return m.Groups[1].Value + (list.Length > 0 ? list + "\n    " : "") + m.Groups[3].Value;
         });
-        text = Regex.Replace(text, "\"overrideReferences\"\\s*:\\s*false", "\"overrideReferences\": true");
+        if (!Regex.IsMatch(text, "\"overrideReferences\"\\s*:\\s*true")) return text;
         string dlls = string.Join(", ", names.Select(r => "\"" + r + ".dll\""));
         if (Regex.IsMatch(text, "\"precompiledReferences\"\\s*:"))
             text = Regex.Replace(text, "\"precompiledReferences\"\\s*:\\s*\\[([^\\]]*)\\]", m =>
                 "\"precompiledReferences\": [" + (m.Groups[1].Value.Trim().Length > 0 ? m.Groups[1].Value.Trim() + ", " : "") + dlls + "]");
         else
             text = Regex.Replace(text, "\\s*\\}\\s*$", ",\n    \"precompiledReferences\": [" + dlls + "]\n}\n");
-        if (!Regex.IsMatch(text, "\"overrideReferences\"")) text = Regex.Replace(text, "\\s*\\}\\s*$", ",\n    \"overrideReferences\": true\n}\n");
         return text;
     }
 
@@ -875,6 +880,19 @@ public static partial class PackagePublisher
     /// Unity merges into the project's manifest on import.</summary>
     static string WriteUnityPackage(List<(string stage, string root)> parts, string file, string manifest)
     {
+        // Unity never imports a folder ending in ~ from a .unitypackage, Samples~ included: samples a package.json
+        // keeps there are not offered, or the Package Manager would show them with nothing behind.
+        foreach (var part in parts)
+        {
+            string packageJson = Path.Combine(part.stage, "package.json");
+            if (!File.Exists(packageJson)) continue;
+            var dropped = new List<string>();
+            string kept = WithoutHiddenSamples(File.ReadAllText(packageJson), dropped);
+            if (dropped.Count == 0) continue;
+            File.WriteAllText(packageJson, kept);
+            Debug.Log($"[Publish] {Path.GetFileName(part.stage)}: sample(s) {string.Join(", ", dropped)} left out of package.json " +
+                      "(a .unitypackage cannot carry a folder ending in ~)");
+        }
         var problems = new List<string>();
         var paths = new Dictionary<string, string>();   // GUID -> install path
         long mtime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -919,6 +937,87 @@ public static partial class PackagePublisher
         File.Delete(file);
         Debug.LogError($"[Publish] {Path.GetFileName(file)} not written, {problems.Count} problem(s):\n  " + string.Join("\n  ", problems.Take(40)));
         return null;
+    }
+
+    /// <summary>A package.json's text without the samples whose path lies in a folder ending in ~ (their names added
+    /// to <paramref name="dropped"/>), the "samples" member gone when none is left; the rest of the text as it was.
+    /// </summary>
+    public static string WithoutHiddenSamples(string json, ICollection<string> dropped)
+    {
+        // The top-level "samples" array: strings skipped, depth counted.
+        int depth = 0, key = -1, open = -1;
+        for (int i = 0; i < json.Length && open < 0; i++)
+        {
+            char c = json[i];
+            if (c == '"')
+            {
+                int end = StringEnd(json, i);
+                if (depth == 1 && string.CompareOrdinal(json, i, "\"samples\"", 0, 9) == 0 && end == i + 8)
+                {
+                    int colon = SkipSpace(json, end + 1);
+                    int bracket = colon < json.Length && json[colon] == ':' ? SkipSpace(json, colon + 1) : -1;
+                    if (bracket >= 0 && bracket < json.Length && json[bracket] == '[') { key = i; open = bracket; }
+                }
+                i = end;
+            }
+            else if (c == '{' || c == '[') depth++;
+            else if (c == '}' || c == ']') depth--;
+        }
+        if (open < 0) return json;
+
+        // Its objects, each kept unless its path has a folder ending in ~.
+        var kept = new List<string>();
+        int close = -1, itemDepth = 0, start = -1;
+        for (int i = open + 1; i < json.Length && close < 0; i++)
+        {
+            char c = json[i];
+            if (c == '"') { i = StringEnd(json, i); continue; }
+            if (c == '{' || c == '[') { if (itemDepth++ == 0) start = i; }
+            else if (c == '}' || c == ']')
+            {
+                if (itemDepth == 0) { close = i; break; }
+                if (--itemDepth == 0)
+                {
+                    string item = json.Substring(start, i - start + 1);
+                    Match path = Regex.Match(item, "\"path\"\\s*:\\s*\"([^\"]*)\"");
+                    bool hidden = path.Success && path.Groups[1].Value.Replace('\\', '/').Split('/').Any(p => p.EndsWith("~"));
+                    if (!hidden) { kept.Add(item); continue; }
+                    Match name = Regex.Match(item, "\"displayName\"\\s*:\\s*\"([^\"]*)\"");
+                    dropped.Add(name.Success ? name.Groups[1].Value : path.Groups[1].Value);
+                }
+            }
+        }
+        if (close < 0 || dropped.Count == 0) return json;
+        if (kept.Count > 0)
+            return json.Substring(0, open) + "[\n    " + string.Join(",\n    ", kept) + "\n  ]" + json.Substring(close + 1);
+        // None left: the member goes, with the comma before it (or after it, when it comes first).
+        int from = key, to = close + 1;
+        int before = key - 1;
+        while (before >= 0 && char.IsWhiteSpace(json[before])) before--;
+        if (before >= 0 && json[before] == ',') from = before;
+        else
+        {
+            int after = SkipSpace(json, to);
+            if (after < json.Length && json[after] == ',') to = after + 1;
+        }
+        return json.Substring(0, from) + json.Substring(to);
+    }
+
+    // The index of the quote closing the JSON string that opens at <paramref name="at"/>.
+    static int StringEnd(string json, int at)
+    {
+        for (int i = at + 1; i < json.Length; i++)
+        {
+            if (json[i] == '\\') { i++; continue; }
+            if (json[i] == '"') return i;
+        }
+        return json.Length - 1;
+    }
+
+    static int SkipSpace(string json, int at)
+    {
+        while (at < json.Length && char.IsWhiteSpace(json[at])) at++;
+        return at;
     }
 
     static string ManifestJson(PackageInfo info)
