@@ -1,11 +1,6 @@
 # Changelog
 
-## 0.6.0
-
-Glitch Art Toolkit is Forge Toolkit (`io.glitchr.toolkit`, the same package). Its branding is the pixel hammer: the
-store images (Icon, Card, Social media, Cover) and the Welcome logo, in the hammer's copper; the Welcome logo is 600
-pixels wide, twice the width the page draws it at, imported without mipmaps or compression and sampled by points,
-so its pixel art stays sharp.
+## 0.7.0
 
 - Editor tours (`Editor/Tours/`): a tutorial of the editor written as a file, `Name.tour.json`, anywhere in a
   package or under Assets: `id`, `title`, `summary` and `steps`, each with a `title`, a `text`, the `window` it is
@@ -66,6 +61,19 @@ so its pixel art stays sharp.
 - The Welcome page's buttons: each one's title and line stand together in its middle, 8 points clear of its sides
   (Marco). A short button's texts sat at the top of a button made tall for another's two lines, and a long title
   touched the button's sides. The rows are as far apart as the columns (4 points).
+- Branding: the store pictures and texts have their `.meta` files, so a project that installs the toolkit from Git
+  (an immutable package) no longer ignores them with "has no meta file, but it's in an immutable folder".
+- Publishing: an adapter shipped as source keeps its other references (Newtonsoft.Json among them): only the
+  assemblies shipped as DLLs are taken out of its `references`. A `.unitypackage` names no sample whose folder ends
+  in `~`.
+
+## 0.6.0
+
+Glitch Art Toolkit is Forge Toolkit (`io.glitchr.toolkit`, the same package). Its branding is the pixel hammer: the
+store images (Icon, Card, Social media, Cover) and the Welcome logo, in the hammer's copper; the Welcome logo is 600
+pixels wide, twice the width the page draws it at, imported without mipmaps or compression and sampled by points,
+so its pixel art stays sharp.
+
 - The Cameras overlay without black bands, its names and buttons with icons: the preview is as high as its camera's
   picture at the panel's width (Unity letterboxed a 16:9 picture into whatever height was left), the panel as high
   as what it holds and at least 310 points wide; each row's name and each button has one of Unity's icons before its
