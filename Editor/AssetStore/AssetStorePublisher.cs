@@ -10,8 +10,9 @@
 //         -unitypackage <file> -packageId <id> -packageVersion <version> [-mode list|upload]
 //
 //   list    (the default) log in, print what the server holds for the package, upload nothing
-//   upload  the same, then upload - only to a package whose status is draft and whose draft carries -packageVersion as
-//           its version name. Submitting for review stays on publisher.unity.com.
+//   upload  the same, then upload - only to a package whose status is draft. A draft still named after the last
+//           version (or not named) is uploaded to all the same, and the difference said: the draft is renamed on
+//           publisher.unity.com after the upload. Submitting for review stays on publisher.unity.com.
 //
 // (-packageVersion, not -version: Unity takes -version for itself, prints its own and quits.)
 //
@@ -135,8 +136,10 @@ public static class AssetStorePublisher
             var problems = new List<string>();
             if (!string.Equals(p.Status, "draft", StringComparison.OrdinalIgnoreCase))
                 problems.Add($"its status is '{p.Status}', not draft (create the new version's draft on publisher.unity.com)");
-            if (draftVersion == null) problems.Add("the server's data carries no version name to check against");
-            else if (draftVersion != version) problems.Add($"the draft is version '{draftVersion}', not '{version}'");
+            if (draftVersion == null) Say("NOTE the server's data carries no version name");
+            // A draft named after the last version is uploaded to all the same: the publisher renames it once the
+            // package is there (Marco, 2026-11-18). The difference is said, not refused.
+            else if (draftVersion != version) Say($"NOTE the draft is named '{draftVersion}', the package is '{version}': rename the draft after the upload");
 
             if (!upload)
             {

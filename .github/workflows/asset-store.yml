@@ -1,7 +1,7 @@
 # Forge Toolkit on the Asset Store: its EditMode tests, its .unitypackage built from .github/asset-store.release.json, then that file into its
 # Asset Store draft - only once the tests have passed. The steps are io.glitchr.toolkit's Tools~/ci/asset-store.sh.
 #
-#   a tag v<version>   tests, build, upload (the tag must be package.json's version, and the draft's version name too)
+#   a tag v<version>   tests, build, upload (the tag must be package.json's version; a draft named otherwise is noted, to be renamed after)
 #   Run workflow       the same, the Asset Store step as chosen: list (show the draft, upload nothing), upload or none
 #
 # It runs on the studio's Mac (a self-hosted runner labelled "unity"): Unity 6000.3.28f1 signed in through Unity Hub,
