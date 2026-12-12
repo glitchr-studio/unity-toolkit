@@ -17,6 +17,10 @@ namespace Forge.Toolkit
         bool CanStepBack { get; }
         /// <summary>One step on (1) or back (-1), as large as the game finds useful to look at.</summary>
         void Step(int direction);
+        /// <summary>What a step back (-1) or on (1) does, as the bar's button says it ("The view before"); null: a
+        /// step of the game's time ("Step back", "Step on"). A game whose steps go from scene to scene says so here,
+        /// its own player keeping the steps of its time.</summary>
+        string StepTip(int direction) => null;
     }
 
     /// <summary>
@@ -257,6 +261,7 @@ namespace Forge.Toolkit
             {
                 strip.style.display = showBar ? DisplayStyle.Flex : DisplayStyle.None;
                 strip.Refresh();
+                strip.StepTips(transport?.StepTip(-1), transport?.StepTip(1));
                 best.style.display = view != null ? DisplayStyle.Flex : DisplayStyle.None;
                 // Learn: shown where the scene has a tour; lit while the tour is shown (Outreach shows it too).
                 var tour = HudLearn.Current;

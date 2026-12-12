@@ -116,6 +116,14 @@ namespace Forge.Toolkit
             return b;
         }
 
+        /// <summary>What the step buttons say they do (null: "Step back", "Step on").</summary>
+        public void StepTips(string back, string on)
+        {
+            back ??= "Step back"; on ??= "Step on";
+            if (this.back != null && this.back.tooltip != back) this.back.tooltip = back;
+            if (this.on != null && this.on.tooltip != on) this.on.tooltip = on;
+        }
+
         /// <summary>Lights a button of the bar (one put there by <see cref="Insert"/>), or not.</summary>
         public void Light(Button b, bool on) => Tint(b, on);
 
