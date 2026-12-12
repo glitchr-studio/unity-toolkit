@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Cameras in the Hierarchy: the picture's camera is just right of the eye and the hand, the three in a row,
+  not in the eye's place, so the Hierarchy's eye stays on the line under the pointer. `HierarchyCameras.Saves`: a project saves a line's
+  picture itself (that object alone, a part of its HUD); the line then has the picture's camera, which calls it in
+  place of the Scene view's picture, with the tooltip `SavesTip`.
+
 ## 0.7.0
 
 - Editor tours (`Editor/Tours/`): a tutorial of the editor written as a file, `Name.tour.json`, anywhere in a
