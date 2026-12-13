@@ -279,6 +279,26 @@ public class SceneCameraTests
     }
 
     [Test]
+    public void AClickNeverSelectsWhatTheHierarchyDoesNotList()
+    {
+        // A detector, a part of it, and the meshes the part is drawn with, kept out of the Hierarchy.
+        var detector = new GameObject("Detector").transform;
+        var part = Child(detector, "Part"); var mesh = Child(part, "Mesh");
+        mesh.gameObject.hideFlags = HideFlags.HideInHierarchy;
+        var hidden = new GameObject("Hidden") { hideFlags = HideFlags.HideInHierarchy }.transform; var inside = Child(hidden, "Inside");
+        try
+        {
+            Assert.AreSame(part, SceneCamera.Listed(mesh), "the mesh stands for its part");
+            Assert.AreSame(detector, SceneCamera.Deeper(null, mesh), "first the top object");
+            Assert.AreSame(part, SceneCamera.Deeper(detector, mesh), "then the part");
+            Assert.AreSame(part, SceneCamera.Deeper(part, mesh), "and no further: not the mesh");
+            Assert.AreSame(part, SceneCamera.Back(mesh, mesh), "a mesh remembered is its part");
+            Assert.AreSame(inside, SceneCamera.Listed(inside), "an object kept out whole is still itself");
+        }
+        finally { Object.DestroyImmediate(detector.gameObject); Object.DestroyImmediate(hidden.gameObject); }
+    }
+
+    [Test]
     public void AClickSelectsTheTopObjectThenGoesDownALevelAtATime()
     {
         var root = new GameObject("Castle").transform;

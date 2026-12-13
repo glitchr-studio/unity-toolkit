@@ -38,9 +38,10 @@ namespace GlitchArt.Studio
     /// <item>a double click zooms in on the selection, its angle kept; Shift + double click backs out to the parent;
     /// Option + Shift + double click sets the angle back (straight down, or isometric in perspective), its zoom kept;</item>
     /// <item>a slide keeps under the pointer what is at the selected object's distance, else what the pointer is on;</item>
-    /// <item>a click selects the topmost object of what is clicked; with something selected, the child under the pointer
-    /// is outlined and tinted in the Hierarchy, and a click goes one level down toward it; Shift + click goes back up
-    /// to the parent; Shift + drag is Unity's selection rectangle.</item>
+    /// <item>a click selects the topmost object of what is clicked (also after a click on nothing); with something
+    /// selected, the child under the pointer is outlined and tinted in the Hierarchy, and a click goes one level down
+    /// toward it, never into what the Hierarchy does not list; Shift + click goes back up to the parent; Shift + drag
+    /// is Unity's selection rectangle.</item>
     /// </list>
     /// A drag that begins on the selected object's tool handle is the tool's, a custom editor tool (a brush, ProBuilder)
     /// keeps the mouse, and the right and middle buttons stay Unity's. Chosen per project in the Scene view's Camera
@@ -394,6 +395,7 @@ namespace GlitchArt.Studio
         /// </summary>
         public static Transform Deeper(Transform selected, Transform clicked)
         {
+            clicked = Listed(clicked);
             if (clicked == null) return null;
             if (selected == null || selected.root != clicked.root) return clicked.root;
             if (clicked == selected) return selected;
@@ -408,12 +410,28 @@ namespace GlitchArt.Studio
         }
 
         /// <summary>
+        /// The object a click on something stands for: itself, or the deepest object above it that the Hierarchy lists.
+        /// What a package keeps out of the Hierarchy under an object it lists (HideFlags.HideInHierarchy: the meshes a
+        /// detector is drawn with) is never selected, nor gone down into: a click selected them, unseen in the Hierarchy.
+        /// </summary>
+        public static Transform Listed(Transform clicked)
+        {
+            var listed = clicked;
+            for (var t = clicked; t != null; t = t.parent)
+                if ((t.gameObject.hideFlags & HideFlags.HideInHierarchy) != 0) listed = t.parent;
+            // (An object kept out of the Hierarchy whole, to its top, is still itself.)
+            return listed != null ? listed : clicked;
+        }
+
+        /// <summary>
         /// What a click selects in an object the selection has left (a click went astray, on something else): not its
         /// top again, with the whole way down to do over, but the level that was left - the object that was selected
         /// there when the click is on it or in it, else its like beside it (the tile clicked, when a tile was selected).
         /// </summary>
         public static Transform Back(Transform remembered, Transform clicked)
         {
+            clicked = Listed(clicked);
+            remembered = Listed(remembered);
             if (clicked == null) return null;
             if (remembered == null || remembered.root != clicked.root) return clicked.root;
             return clicked.IsChildOf(remembered) ? remembered : Deeper(remembered, clicked);
@@ -948,8 +966,10 @@ namespace GlitchArt.Studio
             }
             var selected = Selection.activeTransform;
             var clicked = picked.transform;
-            // Back in an object the selection had left: at the level it was left at, not at its top.
-            var target = (selected == null || selected.root != clicked.root) && lastSelected.TryGetValue(clicked.root, out var left) && left != null
+            // Back in an object the selection had left for another: at the level it was left at, not at its top. After a
+            // click on nothing, which lets go of everything, a click starts at the top again (it came back to the level
+            // left, and the whole object could no longer be selected by a click).
+            var target = selected != null && selected.root != clicked.root && lastSelected.TryGetValue(clicked.root, out var left) && left != null
                 ? Back(left, clicked)
                 : Deeper(selected, clicked);
             Selection.activeGameObject = target != null ? target.gameObject : null;
