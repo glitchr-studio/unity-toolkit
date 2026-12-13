@@ -39,6 +39,41 @@ public class SceneCameraTests
         Assert.AreEqual(5f, (far - new Vector3(0f, 0f, -50f)).magnitude, 1e-3f);
     }
 
+    // A view looking along +z, its eye twice its size back from its pivot.
+    static Vector3 EyeOf(Vector3 pivot, float size) => pivot - Vector3.forward * 2f * size;
+
+    [Test]
+    public void FarFromThePointAWheelStepIsAPlainZoom()
+    {
+        var pivot = new Vector3(0f, 0f, -10f); float size = 5f;
+        var point = new Vector3(1f, 0f, 20f);
+        SceneCamera.ZoomAbout(pivot, size, point, 0.8f, out var zoomed, out float zoomedSize);
+        SceneCamera.ZoomThrough(pivot, size, Quaternion.identity, 2f * size, point, 0.8f, 0.5f, out var through, out float throughSize);
+        // The eye where a plain zoom puts it: the point under the pointer as before.
+        Assert.Less((EyeOf(through, throughSize) - EyeOf(zoomed, zoomedSize)).magnitude, 1e-4f);
+        // The pivot at the point's depth.
+        Assert.AreEqual(point.z, through.z, 1e-4f);
+    }
+
+    [Test]
+    public void AWheelHeldOnGoesThroughWhatItClosesInOnToWhatIsBeyond()
+    {
+        // Walls ahead along z, every 100 from 0; the eye 50 before the first. A step closes in on the nearest wall
+        // still ahead of the eye, as on what the pointer is on.
+        var pivot = new Vector3(0f, 0f, -30f); float size = 10f;
+        float last = EyeOf(pivot, size).z;
+        for (int i = 0; i < 600; i++)
+        {
+            float eye = EyeOf(pivot, size).z;
+            var point = new Vector3(0f, 0f, 100f * (Mathf.Floor(eye / 100f) + 1f));
+            SceneCamera.ZoomThrough(pivot, size, Quaternion.identity, 2f * size, point, 0.87f, 0.5f, out pivot, out size);
+            Assert.GreaterOrEqual(EyeOf(pivot, size).z, last - 1e-4f, "it never backs off");
+            last = EyeOf(pivot, size).z;
+        }
+        Assert.Greater(last, 300f, "through wall after wall");
+        Assert.GreaterOrEqual(size, 0.25f - 1e-4f, "the size kept from dwindling: never under the pivot's least depth over the eye's share");
+    }
+
     [Test]
     public void SteppingOutAboutAFarPointKeepsTheViewNearTheScene()
     {

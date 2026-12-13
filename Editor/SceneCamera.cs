@@ -28,8 +28,10 @@ namespace GlitchArt.Studio
     /// The Scene view's camera, in two forms that mirror each other. Scene: a left drag slides the view and Option + drag
     /// turns it. Orbital: a left drag turns the view and Option + drag slides it. In both:
     /// <list type="bullet">
-    /// <item>the wheel zooms toward the pointer, what is under it staying under it; the distance it closes is the
-    /// selected object's when there is one, else that of the surface the pointer is on, so it slows as it nears it;</item>
+    /// <item>the wheel zooms toward the pointer, what is under it staying under it: toward the surface the pointer is
+    /// on, else (over nothing) to the selected object's distance, else to the pivot's; it slows as it nears it, and
+    /// once as near as a twentieth of that object's size (a fiftieth of the scene's over nothing) it goes on ahead at
+    /// that pace, through it to what is beyond, so anything seen can be reached;</item>
     /// <item>the Orbital camera turns round the selected object's centre, all the way round; with nothing selected it is
     /// the Scene camera (a drag slides); the Scene camera's Option + drag turns round the point of contact under the
     /// pointer when the drag began (the wall faced), so a view close to a wall turns gently;</item>
@@ -68,7 +70,7 @@ namespace GlitchArt.Studio
         static Vector3? turningAxis;
         // The Scene camera stays over the scene: the height its eye does not go under (the lowest thing drawn).
         static bool floorOn;
-        static float floorHeight, floorCached;
+        static float floorHeight, floorCached, extentCached;
         static double floorReadAt = -10.0;
         static Vector2 pressedAt;
         static int heldControl;
@@ -252,6 +254,43 @@ namespace GlitchArt.Studio
         }
 
         /// <summary>
+        /// How near a wheel's zoom comes to what it closes in on before it goes on past it: a share of that object's size,
+        /// over nothing of the scene's; never under a smaller share of the scene's, so that through a stack of small
+        /// pieces it does not crawl.
+        /// </summary>
+        public const float NearestShare = 0.05f, NearestShareOfScene = 0.02f, LeastShareOfScene = 0.002f;
+
+        /// <summary>
+        /// A step of the wheel's zoom in perspective (a factor below 1 comes closer; <paramref name="distance"/> is the
+        /// eye's from the pivot, as the view's size makes it): the eye goes along its line to the point, which stays
+        /// under the pointer, closing the share 1 - factor of the way; within <paramref name="nearest"/> of the point it
+        /// goes on at the pace it had there, so a wheel held on goes through what it was closing in on to what is
+        /// beyond (closing a share of the way, the view only ever neared the point, by less and less: it stopped short
+        /// of it and nothing further could be reached). The pivot is then put ahead of the eye at the point's depth
+        /// (never nearer than <paramref name="nearest"/>), the size with it: the picture is the same, and the size
+        /// does not dwindle pass after pass to where Unity's view no longer moves. Steps out are
+        /// <see cref="ZoomAbout"/>'s.
+        /// </summary>
+        public static void ZoomThrough(Vector3 pivot, float size, Quaternion rotation, float distance, Vector3 point, float factor, float nearest, out Vector3 newPivot, out float newSize)
+        {
+            var forward = rotation * Vector3.forward;
+            var eye = pivot - forward * distance;
+            var toPoint = point - eye;
+            float depth = toPoint.magnitude;
+            if (factor >= 1f || depth < 1e-6f || size <= 0f || distance <= 0f)
+            {
+                ZoomAbout(pivot, size, point, factor, out newPivot, out newSize);
+                return;
+            }
+            nearest = Mathf.Max(nearest, 1e-4f);
+            float move = depth * factor >= nearest ? depth * (1f - factor) : nearest * (1f - factor);
+            var newEye = eye + toPoint / depth * move;
+            float ahead = Mathf.Max(Vector3.Dot(point - newEye, forward), nearest);
+            newSize = Mathf.Clamp(ahead * size / distance, 1e-4f, LargestSize);
+            newPivot = newEye + forward * (newSize * distance / size);
+        }
+
+        /// <summary>
         /// A view's pivot after a move, lifted so its eye is not under a floor: the Scene camera stays over the scene
         /// (the Default and the Orbital cameras go where they like). An eye already under it is not pushed up, only
         /// kept from going lower.
@@ -266,19 +305,45 @@ namespace GlitchArt.Studio
         // grid's plane (height 0) when no renderer draws anything (a board drawn by hand).
         static bool Floor(out float height)
         {
-            if (EditorApplication.timeSinceStartup - floorReadAt > 1.0)
-            {
-                floorReadAt = EditorApplication.timeSinceStartup;
-                floorCached = float.PositiveInfinity;
-                foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                {
-                    if (!r.enabled || r.forceRenderingOff) continue;
-                    floorCached = Mathf.Min(floorCached, r.bounds.min.y);
-                }
-            }
-            if (float.IsInfinity(floorCached)) floorCached = 0f;
+            ReadScene();
             height = floorCached;
             return true;
+        }
+
+        // How big the open scenes are: the diagonal of the box round what is drawn, flat things (grids, floors) left
+        // out (read with the floor); 1 when nothing is drawn.
+        static float SceneExtent()
+        {
+            ReadScene();
+            return extentCached;
+        }
+
+        static void ReadScene()
+        {
+            if (EditorApplication.timeSinceStartup - floorReadAt <= 1.0) return;
+            floorReadAt = EditorApplication.timeSinceStartup;
+            floorCached = float.PositiveInfinity;
+            var box = new Bounds();
+            bool any = false;
+            // Through the loaded scenes' objects: FindObjectsByType leaves out what a package draws with objects it does
+            // not save (HideFlags.DontSave: a detector's generated meshes), and found nothing in such a scene.
+            for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
+                if (!scene.isLoaded) continue;
+                foreach (var root in scene.GetRootGameObjects())
+                    foreach (var r in root.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!r.enabled || r.forceRenderingOff) continue;
+                        var b = r.bounds;
+                        floorCached = Mathf.Min(floorCached, b.min.y);
+                        // (A flat thing, a grid or a floor laid under the scene, is no measure of how big the scene is.)
+                        if (Mathf.Min(b.size.x, Mathf.Min(b.size.y, b.size.z)) < 0.01f * Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z))) continue;
+                        if (!any) { box = b; any = true; } else box.Encapsulate(b);
+                    }
+            }
+            if (float.IsInfinity(floorCached)) floorCached = 0f;
+            extentCached = any && box.size.magnitude > 1e-4f ? box.size.magnitude : 1f;
         }
 
         // Whether this view's camera is held over the scene now: the Scene camera in 3D (not round a package's centre,
@@ -564,9 +629,13 @@ namespace GlitchArt.Studio
         static MethodInfo intersectRayMesh;
 
         /// <summary>Where the ray under a point of the view meets the scene; false over nothing.</summary>
-        public static bool Contact(SceneView view, Vector2 gui, out Vector3 point)
+        public static bool Contact(SceneView view, Vector2 gui, out Vector3 point) => Contact(view, gui, out point, out _);
+
+        /// <summary>The same, also saying the object met (null where a package's contact met it).</summary>
+        public static bool Contact(SceneView view, Vector2 gui, out Vector3 point, out GameObject met)
         {
             var ray = RayAt(view, gui);
+            met = null;
             foreach (var f in contacts)
             {
                 try { if (f(ray) is { } p) { point = p; return true; } }
@@ -574,6 +643,7 @@ namespace GlitchArt.Studio
             }
             point = default;
             var go = Pick(view, gui);
+            met = go;
             if (go == null) return false;
             // The object's own mesh gives the exact place; otherwise the box round what it draws.
             intersectRayMesh ??= typeof(HandleUtility).GetMethod("IntersectRayMesh", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
@@ -642,14 +712,40 @@ namespace GlitchArt.Studio
             return SelectionCentre(view, out var centre) ? AtDepthOf(view, gui, centre) : contact;
         }
 
+        // The place the wheel closes in on, under the pointer, and how near it comes before going on past it: the
+        // surface the pointer is on (a twentieth of the object's size), else over nothing the selected object's
+        // distance (a twentieth of its size), else the pivot's (a fiftieth of the scene's); never under a five
+        // hundredth of the scene's. The selection's distance
+        // came first: pointed at anything behind the selected object, the view stopped at the selection's depth.
+        static Vector3 ZoomPoint(SceneView view, Vector2 gui, out float nearest)
+        {
+            float extent = SceneExtent(), scene = NearestShareOfScene * extent, least = LeastShareOfScene * extent;
+            if (Contact(view, gui, out var contact, out var met))
+            {
+                nearest = met != null && DrawnBounds(met.transform, out var box) ? Mathf.Max(NearestShare * box.size.magnitude, least) : scene;
+                return contact;
+            }
+            if (SelectionCentre(view, out var centre))
+            {
+                nearest = DrawnBounds(Selection.activeTransform, out var box) ? Mathf.Max(NearestShare * box.size.magnitude, least) : scene;
+                return AtDepthOf(view, gui, centre);
+            }
+            nearest = scene;
+            return AtDepthOf(view, gui, view.pivot);
+        }
+
         /// <summary>
         /// Zooms a Scene view by a factor (below 1 comes closer) toward the pointer: what is under it stays under it.
-        /// The distance closed is the selected object's when there is one, else that of what the pointer is on.
+        /// It closes in on what the pointer is on (over nothing, the selected object's distance), and once near it goes
+        /// on past it (<see cref="ZoomThrough"/>).
         /// </summary>
         public static void ZoomAt(SceneView view, Vector2 gui, float factor)
         {
-            var point = Reference(view, gui, out _);
-            ZoomAbout(view.pivot, view.size, point, factor, out var pivot, out float size);
+            var point = ZoomPoint(view, gui, out float nearest);
+            Vector3 pivot; float size;
+            // (In an orthographic view the size is the zoom and the depth shows nothing: a plain zoom about the point.)
+            if (view.orthographic) ZoomAbout(view.pivot, view.size, point, factor, out pivot, out size);
+            else ZoomThrough(view.pivot, view.size, view.rotation, view.cameraDistance, point, factor, nearest, out pivot, out size);
             if (HeldOver(view, Effective(out _), out float floor))
             {
                 // (The eye's distance goes as the view's size.)
