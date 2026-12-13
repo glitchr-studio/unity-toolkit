@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Tour: the timeline's step buttons are its time. The step shown fills its button with the accent as its time
+  runs (its labels dark over the fill), ringed in the accent, with a tick where each of its points begins; those
+  done are dimmed in the accent, those to come grey. A click on a step plays it again from its start (with the
+  scene's view, when it follows one); a drag along the buttons goes through the steps' time, held at a point's
+  start within 8 points of it. A click on one of the ticks goes to that point (it stands out under the pointer).
+  The time cursor under the buttons, a second bar to read, is gone.
+- Tour: the step's code is folded under a "Show the code" line (`codeOpen`, off by default, shows it from the
+  start); a block of code took the panel's foot on every step, and few read it. In the editor, a step whose code
+  names its file (`TourStep.File`, a page's `file`, a JSON step's `file`: a project path, and after a '#' a text of
+  its line) has "Open the code: <file>" instead: it opens the file in the script editor (Preferences > External
+  Tools) at that line, or at the code's first line (`HudTour.OpenCode`, `HudTour.CodeAt`); Alt-click shows it in
+  the panel. In a build, or without a file, it is shown in the panel.
+
 - Tour: attract mode for every tour, in place of the Outreach button. A step that is over waits while someone is
   there (the mouse moved over the picture, a click, the wheel or a key within `idleSeconds`, now 20 s by default):
   its step on is ringed in `HudBar.Call`, the bar's through `Beckons` (now `HudTour.Waiting`) or the tour's own.
