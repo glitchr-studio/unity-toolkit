@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Player bar: its buttons show the pointer over them and a press (their ground lighter); a button lit stays lit
+  under the pointer. Before, the ground was an inline style that a stylesheet's :hover could not change.
+- Player bar: `IHudTransport.Beckons` (default false) draws the step on in `HudBar.Call` (yellow, glyph and ring) while
+  the game waits for it, a part of it over; `HudBar.Beckon(bool)`.
+- Player bar: a part the HUD puts away itself while the bar shows the panels (a handle, another view's part) stays
+  away; the bar brings back only what it put away. It showed it again every frame, over the HUD's own parts.
 - Cameras in the Hierarchy: the picture's camera is just right of the eye and the hand, the three in a row,
   not in the eye's place, so the Hierarchy's eye stays on the line under the pointer. `HierarchyCameras.Saves`: a project saves a line's
   picture itself (that object alone, a part of its HUD); the line then has the picture's camera, which calls it in
