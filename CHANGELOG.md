@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Tour: attract mode for every tour, in place of the Outreach button. A step that is over waits while someone is
+  there (the mouse moved over the picture, a click, the wheel or a key within `idleSeconds`, now 20 s by default):
+  its step on is ringed in `HudBar.Call`, the bar's through `Beckons` (now `HudTour.Waiting`) or the tour's own.
+  Nobody there, it goes on after `attractHold` (6 s), and from the last step back to the first. Before, a step went
+  on at its end while someone was still reading or turning the scene, and a tour went round only with the Outreach
+  switch, a button over the picture. `outreach` stays, in the Inspector only (shown even behind Learn, playing from
+  the start); `outreachPlace` is gone. `HudTour.Someone` says whether someone is there (`TakenOver` is the same).
+
 - Player bar: its buttons show the pointer over them and a press (their ground lighter); a button lit stays lit
   under the pointer. Before, the ground was an inline style that a stylesheet's :hover could not change.
 - Player bar: `IHudTransport.Beckons` (default false) draws the step on in `HudBar.Call` (yellow, glyph and ring) while
