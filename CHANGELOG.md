@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Player bar: the Keep box drawn as the HUD's: a 16-point box, filled gold with a dark check when ticked (drawn,
+  not a font's glyph), the row lighter under the pointer, "Keep" in bold and gold when ticked, its tooltip saying
+  what a click does. A panel's Keep and place are remembered by its name or its first class of its own
+  (`HudPlayerBar.PanelName`), no longer by its number among the HUD's panels: a panel added to a HUD took the
+  number, and the Keep, of the one that had it before (a banner made a panel came in unkept). Keeps saved by number
+  are not read again.
+- Player bar: the view tools (`view-tools`) are always there. They went with the side panel beside them, so with the
+  panels hidden the view could no longer be turned or framed; they are kept now, and as that panel goes they slide
+  with it as far as the view's edge (`ToolsMargin`, 12 points), and come back with it. Learn still hides them.
+- Player bar, axes: a click on an axis's end turns the view of whoever has it now: `IHudViewTurn.TurnsView`
+  (default true) lets a lesson behind Learn, closed, give the clicks to the scene's own camera (they went to the
+  lesson, which did not move the camera, and nothing happened). A second click on the same end, the view already
+  there, looks from the other end: +y, then -y. An axis along the line of sight has its disc over the middle: a
+  click there is on that end (iso is then the 3D badge's).
+
 - Tour: the timeline's step buttons are its time. The step shown fills its button with the accent as its time
   runs (its labels dark over the fill), ringed in the accent, with a tick where each of its points begins; those
   done are dimmed in the accent, those to come grey. A click on a step plays it again from its start (with the
