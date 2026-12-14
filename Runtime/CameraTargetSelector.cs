@@ -8,6 +8,8 @@
 // Only a click picks (pressed and released within a few pixels), so a drag stays the Orbit Camera's. A click on
 // nothing deselects: the orbit keeps turning round where it was, the normal camera stops following. The object
 // clicked is the one with a collider under the pointer (3D first, then 2D); its Rigidbody's object when it has one.
+// Each kind only where the project has its physics module (Physics, Physics 2D): the toolkit does not bring them,
+// and a project without one would not compile the code that names it.
 // The preferred camera is the one enabled when both are set. Add it to any object (Add Component > Forge
 // Studio > Camera Target Selector); on a camera's own object it fills itself in.
 
@@ -88,10 +90,14 @@ namespace GlitchArt.Studio
             Camera cam = ActiveCamera;
             if (cam == null) return null;
             Ray ray = cam.ScreenPointToRay(screenPoint);
+#if GLITCHART_STUDIO_PHYSICS
             if (Physics.Raycast(ray, out RaycastHit hit, cam.farClipPlane, selectable, QueryTriggerInteraction.Ignore))
                 return hit.rigidbody != null ? hit.rigidbody.gameObject : hit.collider.gameObject;
+#endif
+#if GLITCHART_STUDIO_PHYSICS2D
             Collider2D hit2D = Physics2D.GetRayIntersection(ray, cam.farClipPlane, selectable).collider;
             if (hit2D != null) return hit2D.attachedRigidbody != null ? hit2D.attachedRigidbody.gameObject : hit2D.gameObject;
+#endif
             return null;
         }
 

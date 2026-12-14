@@ -17,6 +17,16 @@
             "name": "com.unity.inputsystem",
             "expression": "",
             "define": "GLITCHART_STUDIO_INPUT_SYSTEM"
+        },
+        {
+            "name": "com.unity.modules.physics",
+            "expression": "",
+            "define": "GLITCHART_STUDIO_PHYSICS"
+        },
+        {
+            "name": "com.unity.modules.physics2d",
+            "expression": "",
+            "define": "GLITCHART_STUDIO_PHYSICS2D"
         }
     ],
     "noEngineReferences": false
